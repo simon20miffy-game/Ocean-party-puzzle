@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="海洋派對拼圖">
-    <title>海洋派對快樂拼圖 - 幼兒語音益智遊戲</title>
+    <title>海洋派對快樂拼圖 - 台灣國語幼兒益智遊戲</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
     <style>
@@ -184,7 +184,7 @@
                             <img id="custom-thumb-img" class="hidden w-full h-full object-cover" alt="自訂照片縮圖">
                             <span id="custom-thumb-icon" class="text-2xl sm:text-3xl">📷</span>
                         </div>
-                        <span class="text-xs sm:text-sm font-black text-emerald-900">📷 選照片</span>
+                        <span class="text-xs sm:text-sm font-black text-emerald-900">📷 自訂照片</span>
                         <input type="file" accept="image/*" class="hidden" onchange="handleStartImageUpload(event)">
                     </label>
                 </div>
@@ -232,7 +232,7 @@
             <!-- 4. 家長貼心聲音設定 (試聽聲音 + 語音/純音效切換) -->
             <div class="mb-4 bg-sky-50/90 border-2 border-sky-200 rounded-2xl p-2.5">
                 <div class="text-[11px] font-black text-sky-700 mb-1.5 flex items-center justify-center gap-1">
-                    <span>🎧</span><span>家長聲音設定（可先試聽語音自然度）</span>
+                    <span>🎧</span><span>台灣國語聲音設定（可先試聽確認發音）</span>
                 </div>
                 <div class="flex items-center gap-1.5">
                     <button onclick="setStartVoiceMode('voice')" id="start-voice-on" class="btn-candy flex-1 py-1.5 px-2 rounded-xl bg-sky-500 text-white font-black text-xs flex items-center justify-center gap-1 ring-2 ring-sky-300">
@@ -241,7 +241,7 @@
                     <button onclick="setStartVoiceMode('sfx')" id="start-voice-off" class="btn-candy flex-1 py-1.5 px-2 rounded-xl bg-white text-slate-700 border border-slate-200 font-black text-xs flex items-center justify-center gap-1">
                         <span>🔔</span><span>純音效</span>
                     </button>
-                    <button onclick="testVoiceSample()" class="btn-candy py-1.5 px-3 rounded-xl bg-amber-200 text-amber-950 border border-amber-300 font-black text-xs flex items-center justify-center gap-1" title="試聽人聲發音">
+                    <button onclick="testVoiceSample()" class="btn-candy py-1.5 px-3 rounded-xl bg-amber-200 text-amber-950 border border-amber-300 font-black text-xs flex items-center justify-center gap-1" title="試聽台灣國語發音">
                         <span>🔊</span><span>試聽聲音</span>
                     </button>
                 </div>
@@ -252,8 +252,8 @@
                 <span>▶️</span><span>開始玩！</span>
             </button>
 
-            <p class="mt-2.5 text-[11px] font-bold text-slate-400">
-                💡 iPad Safari：點右上角「分享 ⬆️」→「加入主畫面」可開啟無網址列全螢幕
+            <p class="mt-2.5 text-[11px] font-bold text-slate-500 leading-snug">
+                iPad 全螢幕小秘訣：點右上角「分享」→「加入主畫面」，即可變身無網址列全螢幕 App！
             </p>
         </div>
     </div>
@@ -376,7 +376,7 @@
 
     <script>
         /**
-         * 海洋派對快樂拼圖 (自然無語助詞真人感語音調校 + 首頁試聽與純音效雙模式版)
+         * 海洋派對快樂拼圖 (嚴格鎖定台灣國語女聲 zh-TW + 排除粵語引擎 + 首頁試聽與雙模式版)
          */
 
         // ==========================================
@@ -406,7 +406,7 @@
         ];
         let hintLevel = 0;
 
-        // 聲音狀態：voiceEnabled 控制語音人聲，sfxEnabled 永遠保持清脆音效，musicEnabled 控制背景音樂
+        // 聲音狀態：voiceEnabled 控制台灣國語人聲，sfxEnabled 保持清脆音效，musicEnabled 控制背景音樂
         let voiceEnabled = true;
         let sfxEnabled = true;
         let musicEnabled = true;
@@ -446,7 +446,7 @@
         let isCompleted = false;
 
         // ==========================================
-        // 2. 自然真人感中文語音引擎 (徹底移除「囉/啦/呢/嗎」生硬語助詞)
+        // 2. 嚴格台灣國語女聲引擎 (徹底封鎖香港粵語 zh-HK / Sinji / yue)
         // ==========================================
         let audioCtx = null;
         let bgmMasterGain = null; // 說話時平順降低背景音樂音量 (Audio Ducking)
@@ -463,51 +463,78 @@
             lastTwo: false
         };
 
-        // 乾淨、溫暖、不帶「囉/啦/呢/嗎」尾音的親子短句 (避免 TTS 破音成 luō)
+        // 乾淨、溫暖、不帶「囉/啦/呢/嗎」尾音的台灣親子短句
         const PRAISE_PHRASES = [
-            "好棒！",
-            "拼對了！",
-            "小手真靈巧。",
             "太厲害了！",
-            "找到一樣的地方了。"
+            "小手好靈巧！",
+            "找得真準！"
         ];
         let praiseIndex = 0;
 
         /**
-         * 智慧評分挑選最高自然度的神經網路 / 加強版中文女聲
+         * 檢查是否為香港粵語語音引擎 (徹底排除)
+         */
+        function isCantoneseVoice(v) {
+            const lang = (v.lang || '').toLowerCase();
+            const name = (v.name || '').toLowerCase();
+            return (
+                lang.includes('hk') ||
+                lang.includes('mo') ||
+                lang.includes('yue') ||
+                name.includes('cantonese') ||
+                name.includes('hong kong') ||
+                name.includes('sinji') ||
+                name.includes('善怡') ||
+                name.includes('粵語') ||
+                name.includes('廣東')
+            );
+        }
+
+        /**
+         * 嚴格鎖定台灣國語女聲 (zh-TW)，若無才退回普通話 (zh-CN)，絕不選粵語
          */
         function loadPreferredVoice() {
             if (!('speechSynthesis' in window)) return;
             const voices = window.speechSynthesis.getVoices();
             if (!voices || voices.length === 0) return;
 
-            let bestVoice = null;
-            let bestScore = -999;
+            // 過濾掉所有粵語引擎與低沉男聲
+            const mandarinVoices = voices.filter(v => {
+                const lang = (v.lang || '').toLowerCase();
+                if (!lang.startsWith('zh')) return false;
+                if (isCantoneseVoice(v)) return false;
+                return true;
+            });
 
-            voices.forEach(v => {
+            if (mandarinVoices.length === 0) {
+                preferredVoice = null;
+                return;
+            }
+
+            let bestVoice = null;
+            let bestScore = -9999;
+
+            mandarinVoices.forEach(v => {
                 const lang = (v.lang || '').toLowerCase();
                 const name = (v.name || '').toLowerCase();
                 let score = 0;
 
-                if (!lang.startsWith('zh')) return;
+                // 1. 台灣國語 (zh-TW) 擁有最高優先權
+                if (lang === 'zh-tw' || lang === 'zh_tw') score += 500;
+                else if (lang.includes('tw') || lang.includes('hant')) score += 300;
+                else if (lang === 'zh-cn' || lang === 'zh_cn') score += 100;
 
-                // 基礎語言分數
-                if (lang === 'zh-tw' || lang === 'zh_tw') score += 90;
-                else if (lang.includes('hant')) score += 75;
-                else if (lang === 'zh-cn' || lang === 'zh_cn') score += 55;
-                else if (lang === 'zh-hk') score -= 40; // 避開粵語
+                // 2. 指定台灣自然女聲加分
+                if (/meijia|美佳/.test(name)) score += 200;                          // Apple iOS/iPadOS 台灣女聲
+                if (/hsiaochen|曉臻|yating|雅婷|hanhan|涵涵/.test(name)) score += 190; // Microsoft 台灣自然女聲
+                if (/google 國語|google.*taiwan|google.*zh-tw/.test(name)) score += 180; // Chrome/Android 台灣女聲
+                if (/xiaoxiao|曉曉|xiaoyi|曉伊/.test(name)) score += 90;             // 普通話自然女聲備援
+                if (/tingting|ting-ting|婷婷/.test(name)) score += 70;              // Apple 普通話女聲備援
+                if (/natural|neural|enhanced|premium|online/.test(name)) score += 60;
+                if (/female|女/.test(name)) score += 30;
 
-                // 高品質神經網路 / 增強版真人感女聲優先權重
-                if (/meijia|美佳/.test(name)) score += 80;                          // Apple iOS/iPadOS 台灣女聲
-                if (/hsiaochen|曉臻|yating|雅婷|hanhan|涵涵/.test(name)) score += 75; // Microsoft 自然台灣女聲
-                if (/google 國語|google.*taiwan|google.*zh-tw/.test(name)) score += 70; // Android/Chrome 自然台灣女聲
-                if (/xiaoxiao|曉曉|xiaoyi|曉伊/.test(name)) score += 68;            // Microsoft 自然神經網路女聲
-                if (/tingting|ting-ting|婷婷/.test(name)) score += 50;              // Apple 清晰女聲
-                if (/natural|neural|enhanced|premium|online/.test(name)) score += 65;
-                if (/female|女/.test(name)) score += 20;
-
-                // 避開低沉男聲
-                if (/male|男|zhiwei|哲偉|yunxi|yunjian|yunyang|sinji/.test(name)) score -= 80;
+                // 3. 避開男聲
+                if (/male|男|zhiwei|哲偉|yunxi|yunjian|yunyang/.test(name)) score -= 300;
 
                 if (score > bestScore) {
                     bestScore = score;
@@ -515,7 +542,7 @@
                 }
             });
 
-            preferredVoice = bestVoice || voices.find(v => v.lang.toLowerCase().startsWith('zh')) || null;
+            preferredVoice = bestVoice;
         }
 
         if ('speechSynthesis' in window) {
@@ -552,7 +579,7 @@
         }
 
         /**
-         * 自然呼吸斷句朗讀：依標點拆分成短句並加入 160ms 真人換氣停頓
+         * 台灣國語自然呼吸斷句朗讀
          */
         function speakZh(text, interrupt = true) {
             if (!voiceEnabled) return;
@@ -584,14 +611,16 @@
                     }
 
                     const utter = new SpeechSynthesisUtterance(segments[idx]);
-                    if (preferredVoice) {
+                    // 永遠強制設定 zh-TW，若找到非粵語的台灣/普通話引擎則套用
+                    utter.lang = 'zh-TW';
+                    if (preferredVoice && !isCantoneseVoice(preferredVoice)) {
                         utter.voice = preferredVoice;
-                        utter.lang = preferredVoice.lang;
-                    } else {
-                        utter.lang = 'zh-TW';
+                        // 僅在確定不是粵語時保留該語音的 lang (如 zh-TW 或 zh-CN)
+                        if (preferredVoice.lang && !preferredVoice.lang.toLowerCase().includes('hk')) {
+                            utter.lang = preferredVoice.lang;
+                        }
                     }
 
-                    // 貼近真人的自然參數 (不刻意拉高 pitch 避免機器變形)
                     utter.rate = 0.95;
                     utter.pitch = 1.03;
                     utter.volume = 1.0;
@@ -623,9 +652,9 @@
             idleTimer = setTimeout(() => {
                 if (gameStarted && !isCompleted && voiceEnabled && !draggingPiece && !isSpeakingNow) {
                     const idlePrompts = [
-                        "慢慢找沒關係，看看旁邊的顏色喔。",
+                        "慢慢找沒關係，看看旁邊的顏色。",
                         "可以先找找看四個角落的拼圖，加油！",
-                        "按住上面的看原圖小眼睛，可以偷看圖案喔。"
+                        "按住上面的看原圖按鈕，可以偷看完整圖案。"
                     ];
                     const msg = idlePrompts[Math.floor(Math.random() * idlePrompts.length)];
                     speakZh(msg, false);
@@ -882,7 +911,7 @@
             } catch (e) {}
         }
 
-        // 統一處理拼對一片時的「語音 + 階段旋律」回饋 (純淨自然短句，無破音語助詞)
+        // 統一處理拼對一片時的「台灣國語語音 + 階段旋律」回饋
         function triggerSnapFeedback(lockedCount, total) {
             if (lockedCount >= total) return;
 
@@ -892,7 +921,7 @@
             if (ratio >= 0.75 && !milestonesSpoken.q75) {
                 milestonesSpoken.q75 = true;
                 playMilestoneFanfare(3);
-                speakZh("快要完成了，加油！", true);
+                speakZh("快完成了，只剩最後幾片，加油！", true);
                 return;
             }
 
@@ -908,7 +937,7 @@
             if (ratio >= 0.25 && !milestonesSpoken.q25) {
                 milestonesSpoken.q25 = true;
                 playMilestoneFanfare(1);
-                speakZh("已經拼好四分之一，繼續加油！", true);
+                speakZh("已經完成四分之一，繼續加油！", true);
                 return;
             }
 
@@ -955,7 +984,6 @@
         }
 
         function updateWelcomeSelectionUI() {
-            // 主題卡片高亮
             [0, 1, 2, 3].forEach(idx => {
                 const el = document.getElementById(`start-theme-${idx}`);
                 if (!el) return;
@@ -968,7 +996,6 @@
                 }
             });
 
-            // 片數卡片高亮
             const total = rows * cols;
             [20, 24, 30].forEach(num => {
                 const el = document.getElementById(`start-diff-${num}`);
@@ -980,7 +1007,6 @@
                 }
             });
 
-            // 提示模式高亮
             [0, 1, 2, 3].forEach(idx => {
                 const el = document.getElementById(`start-hint-${idx}`);
                 if (!el) return;
@@ -991,7 +1017,6 @@
                 }
             });
 
-            // 語音/純音效按鈕高亮
             const voiceOnBtn = document.getElementById('start-voice-on');
             const voiceOffBtn = document.getElementById('start-voice-off');
             if (voiceOnBtn && voiceOffBtn) {
@@ -1020,10 +1045,11 @@
 
         function testVoiceSample() {
             ensureAudio();
+            loadPreferredVoice();
             playPickupSound();
             const prev = voiceEnabled;
             voiceEnabled = true;
-            speakZh("準備好了。我們一起拼圖吧！", true);
+            speakZh("準備好了，我們一起拼圖吧！", true);
             voiceEnabled = prev;
         }
 
@@ -1072,7 +1098,7 @@
             reader.readAsDataURL(file);
         }
 
-        // 點擊「▶️ 開始玩！」按鈕：核心使用者手勢，立即啟動專屬音樂與歡迎語音！
+        // 點擊「▶️ 開始玩！」按鈕：核心使用者手勢，立即啟動專屬音樂與台灣國語歡迎語音！
         function startGameFromWelcome() {
             gameStarted = true;
             document.getElementById('welcome-screen').classList.add('hidden');
@@ -1090,7 +1116,7 @@
 
             loadPreferredVoice();
             playMilestoneFanfare(1);
-            speakZh("準備好了。我們一起拼圖吧！", true);
+            speakZh("準備好了，我們一起拼圖吧！", true);
         }
 
         function openWelcomeScreen() {
@@ -2360,7 +2386,7 @@
                 if (idleTimer) clearTimeout(idleTimer);
                 playVictoryFanfare();
                 spawnVictoryConfetti();
-                speakZh("太棒了！全部拼完了，你最厲害！", true);
+                speakZh("全部拼完了，你是最棒的小寶貝！", true);
                 setTimeout(() => {
                     document.getElementById('victory-modal').classList.remove('hidden');
                 }, 550);
@@ -2427,7 +2453,7 @@
 
             const mode = HINT_MODES[hintLevel];
             const modeVoice = {
-                bezel: "切換成邊框線索，看看外框的圖案提示喔。",
+                bezel: "切換成邊框線索，看看外框的圖案提示。",
                 outer: "切換成外圈提示，先從四個邊邊開始拼吧。",
                 faint: "打開淡影提示，跟著底圖一起拼吧。",
                 none: "挑戰無提示模式，加油！"
@@ -2452,6 +2478,7 @@
             updateWelcomeSelectionUI();
 
             if (voiceEnabled) {
+                loadPreferredVoice();
                 playPickupSound();
                 speakZh("語音打開了，我們一起玩吧！", true);
                 resetIdleTimer();
@@ -2530,6 +2557,7 @@
         }
 
         window.onload = function () {
+            loadPreferredVoice();
             renderWelcomeThumbnails();
             updateWelcomeSelectionUI();
             initPuzzle();
