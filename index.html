@@ -79,6 +79,16 @@
             box-shadow: 0 1px 0 rgba(0, 0, 0, 0.14);
         }
 
+        /* 首頁專屬立體大按鈕 */
+        .btn-start-big {
+            transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease;
+            box-shadow: 0 7px 0 #D97706, 0 12px 24px rgba(217, 119, 6, 0.35);
+        }
+        .btn-start-big:active {
+            transform: translateY(5px);
+            box-shadow: 0 2px 0 #D97706, 0 4px 10px rgba(217, 119, 6, 0.25);
+        }
+
         /* 遊戲主畫布容器 */
         #game-container {
             position: relative;
@@ -114,6 +124,14 @@
             animation: floatSlow 2.6s ease-in-out infinite;
         }
 
+        @keyframes pulseGentle {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+        }
+        .animate-pulse-gentle {
+            animation: pulseGentle 2s ease-in-out infinite;
+        }
+
         @keyframes slideDownFade {
             0% { opacity: 0; transform: translate(-50%, -12px); }
             100% { opacity: 1; transform: translate(-50%, 0); }
@@ -125,53 +143,139 @@
 </head>
 <body class="flex flex-col w-full h-full">
 
-    <!-- 頂部單行控制列 -->
-    <header id="top-header" class="bg-white/95 backdrop-blur-md border-b-2 border-sky-200 flex items-center justify-between gap-2 shadow-sm z-20 shrink-0">
+    <!-- ========================================== -->
+    <!-- 歡迎首頁遮罩 (解決瀏覽器自動播放限制 + 幼兒視覺選單) -->
+    <!-- ========================================== -->
+    <div id="welcome-screen" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+         style="background-color: #BAE6FD; background-image: radial-gradient(#7DD3FC 2.5px, transparent 2.5px); background-size: 28px 28px; touch-action: pan-y;">
         
-        <!-- 左側群組：品牌小圖示 + 主題切換 + 上傳照片 -->
-        <div class="flex items-center gap-1.5 shrink-0">
-            <div class="hide-in-immersive w-9 h-9 rounded-xl bg-gradient-to-br from-pink-400 to-rose-400 flex items-center justify-center text-xl text-white shadow-inner shrink-0">
-                🦈
+        <div class="animate-pop bg-white/95 backdrop-blur-md border-4 sm:border-8 border-amber-300 rounded-[2rem] p-4 sm:p-6 max-w-lg w-full shadow-2xl text-center my-auto">
+            <!-- 標題區 -->
+            <div class="flex items-center justify-center gap-2.5 mb-1">
+                <span class="text-4xl sm:text-5xl animate-float">🦈</span>
+                <h1 class="text-2xl sm:text-3xl font-black text-sky-900 tracking-tight">海洋派對快樂拼圖</h1>
+                <span class="text-4xl sm:text-5xl animate-float" style="animation-delay: 0.6s;">🎈</span>
+            </div>
+            <p class="text-xs sm:text-sm font-bold text-sky-600 mb-3 sm:mb-4">選一張喜歡的圖案，一起來拼圖吧！</p>
+
+            <!-- 1. 選擇圖案卡片 (含即時縮圖預覽) -->
+            <div class="mb-3.5 sm:mb-4">
+                <div class="text-xs font-black text-slate-500 mb-1.5 flex items-center justify-center gap-1">
+                    <span>🎨</span><span>第一步：選可愛圖案</span>
+                </div>
+                <div class="grid grid-cols-4 gap-2">
+                    <button onclick="selectStartTheme(0)" id="start-theme-0" class="start-theme-card btn-candy p-1.5 sm:p-2 rounded-2xl bg-amber-100 border-3 border-amber-400 ring-4 ring-amber-300/60 flex flex-col items-center gap-1">
+                        <canvas id="thumb-0" width="120" height="102" class="w-full h-auto rounded-xl bg-sky-100 border border-amber-200"></canvas>
+                        <span class="text-xs sm:text-sm font-black text-amber-950">🎈 鯊魚派對</span>
+                    </button>
+
+                    <button onclick="selectStartTheme(1)" id="start-theme-1" class="start-theme-card btn-candy p-1.5 sm:p-2 rounded-2xl bg-sky-50 border-2 border-sky-200 flex flex-col items-center gap-1">
+                        <canvas id="thumb-1" width="120" height="102" class="w-full h-auto rounded-xl bg-sky-100 border border-sky-200"></canvas>
+                        <span class="text-xs sm:text-sm font-black text-sky-900">🏰 彩虹城堡</span>
+                    </button>
+
+                    <button onclick="selectStartTheme(2)" id="start-theme-2" class="start-theme-card btn-candy p-1.5 sm:p-2 rounded-2xl bg-sky-50 border-2 border-sky-200 flex flex-col items-center gap-1">
+                        <canvas id="thumb-2" width="120" height="102" class="w-full h-auto rounded-xl bg-teal-50 border border-sky-200"></canvas>
+                        <span class="text-xs sm:text-sm font-black text-sky-900">🐙 章魚音樂</span>
+                    </button>
+
+                    <label id="start-theme-3" class="start-theme-card btn-candy cursor-pointer p-1.5 sm:p-2 rounded-2xl bg-emerald-50 border-2 border-emerald-200 flex flex-col items-center justify-between gap-1">
+                        <div class="w-full aspect-[120/102] rounded-xl bg-emerald-100/80 border border-dashed border-emerald-400 flex flex-col items-center justify-center overflow-hidden relative">
+                            <img id="custom-thumb-img" class="hidden w-full h-full object-cover" alt="自訂照片縮圖">
+                            <span id="custom-thumb-icon" class="text-2xl sm:text-3xl">📷</span>
+                        </div>
+                        <span class="text-xs sm:text-sm font-black text-emerald-900">📷 選照片</span>
+                        <input type="file" accept="image/*" class="hidden" onchange="handleStartImageUpload(event)">
+                    </label>
+                </div>
             </div>
 
+            <!-- 2. 選擇拼圖片數 -->
+            <div class="mb-3.5 sm:mb-4">
+                <div class="text-xs font-black text-slate-500 mb-1.5 flex items-center justify-center gap-1">
+                    <span>🧩</span><span>第二步：選拼圖片數</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2.5">
+                    <button onclick="selectStartDiff(4, 5)" id="start-diff-20" class="start-diff-card btn-candy py-2 px-3 rounded-2xl bg-pink-500 text-white font-black text-sm sm:text-base ring-4 ring-pink-300/70">
+                        20 片 <span class="block text-[11px] font-bold opacity-90">基礎挑戰</span>
+                    </button>
+                    <button onclick="selectStartDiff(4, 6)" id="start-diff-24" class="start-diff-card btn-candy py-2 px-3 rounded-2xl bg-pink-50 text-pink-800 border-2 border-pink-200 font-black text-sm sm:text-base">
+                        24 片 <span class="block text-[11px] font-bold opacity-80">進階小高手</span>
+                    </button>
+                    <button onclick="selectStartDiff(5, 6)" id="start-diff-30" class="start-diff-card btn-candy py-2 px-3 rounded-2xl bg-pink-50 text-pink-800 border-2 border-pink-200 font-black text-sm sm:text-base">
+                        30 片 <span class="block text-[11px] font-bold opacity-80">超級小天才</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. 選擇提示難易度 -->
+            <div class="mb-4 sm:mb-5">
+                <div class="text-xs font-black text-slate-500 mb-1.5 flex items-center justify-center gap-1">
+                    <span>💡</span><span>第三步：選提示線索</span>
+                </div>
+                <div class="grid grid-cols-4 gap-1.5 sm:gap-2">
+                    <button onclick="selectStartHint(0)" id="start-hint-0" class="start-hint-card btn-candy py-2 px-1 rounded-xl bg-violet-500 text-white font-black text-xs sm:text-sm ring-4 ring-violet-300/70">
+                        🖼️ 邊框線索
+                    </button>
+                    <button onclick="selectStartHint(1)" id="start-hint-1" class="start-hint-card btn-candy py-2 px-1 rounded-xl bg-slate-100 text-slate-700 font-black text-xs sm:text-sm">
+                        🔲 外圈提示
+                    </button>
+                    <button onclick="selectStartHint(2)" id="start-hint-2" class="start-hint-card btn-candy py-2 px-1 rounded-xl bg-slate-100 text-slate-700 font-black text-xs sm:text-sm">
+                        💡 淡影提示
+                    </button>
+                    <button onclick="selectStartHint(3)" id="start-hint-3" class="start-hint-card btn-candy py-2 px-1 rounded-xl bg-slate-100 text-slate-700 font-black text-xs sm:text-sm">
+                        🏆 無提示
+                    </button>
+                </div>
+            </div>
+
+            <!-- 大大的金色開始按鈕 (點擊即刻解鎖音樂與語音) -->
+            <button onclick="startGameFromWelcome()" class="btn-start-big animate-pulse-gentle w-full py-3.5 sm:py-4 px-6 rounded-full bg-gradient-to-b from-amber-300 to-amber-400 text-amber-950 font-black text-xl sm:text-2xl flex items-center justify-center gap-2.5 cursor-pointer">
+                <span>▶️</span><span>開始玩！</span>
+            </button>
+
+            <p class="mt-3 text-[11px] font-bold text-slate-400">
+                💡 iPad Safari 提示：點右上角「分享 ⬆️」→「加入主畫面」可開啟無網址列全螢幕模式
+            </p>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 頂部單行控制列 -->
+    <!-- ========================================== -->
+    <header id="top-header" class="bg-white/95 backdrop-blur-md border-b-2 border-sky-200 flex items-center justify-between gap-2 shadow-sm z-20 shrink-0">
+        
+        <!-- 左側群組：回首頁 + 主題快速切換 -->
+        <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="openWelcomeScreen()" class="btn-candy px-2.5 py-1.5 rounded-xl bg-amber-300 text-amber-950 font-black text-xs sm:text-sm flex items-center gap-1 ring-2 ring-amber-400" title="回到首頁選單">
+                <span>🏠</span><span>首頁</span>
+            </button>
+
             <div class="flex items-center gap-1 bg-sky-100/90 p-1 rounded-xl border border-sky-200 shrink-0">
-                <button onclick="selectTheme(0)" id="theme-btn-0" class="theme-btn btn-candy px-2.5 py-1 rounded-lg bg-amber-300 text-amber-950 font-extrabold text-xs sm:text-sm flex items-center gap-1 ring-2 ring-amber-400">
-                    <span>🎈</span><span>鯊魚派對</span>
+                <button onclick="selectTheme(0)" id="theme-btn-0" class="theme-btn btn-candy px-2 py-1 rounded-lg bg-amber-300 text-amber-950 font-extrabold text-xs flex items-center gap-1 ring-2 ring-amber-400">
+                    <span>🎈</span><span class="hide-in-immersive">鯊魚派對</span>
                 </button>
-                <button onclick="selectTheme(1)" id="theme-btn-1" class="theme-btn btn-candy px-2.5 py-1 rounded-lg bg-white text-sky-800 font-extrabold text-xs sm:text-sm flex items-center gap-1">
-                    <span>🏰</span><span>彩虹城堡</span>
+                <button onclick="selectTheme(1)" id="theme-btn-1" class="theme-btn btn-candy px-2 py-1 rounded-lg bg-white text-sky-800 font-extrabold text-xs flex items-center gap-1">
+                    <span>🏰</span><span class="hide-in-immersive">彩虹城堡</span>
                 </button>
-                <button onclick="selectTheme(2)" id="theme-btn-2" class="theme-btn btn-candy px-2.5 py-1 rounded-lg bg-white text-sky-800 font-extrabold text-xs sm:text-sm flex items-center gap-1">
-                    <span>🐙</span><span>章魚音樂</span>
+                <button onclick="selectTheme(2)" id="theme-btn-2" class="theme-btn btn-candy px-2 py-1 rounded-lg bg-white text-sky-800 font-extrabold text-xs flex items-center gap-1">
+                    <span>🐙</span><span class="hide-in-immersive">章魚音樂</span>
                 </button>
-                <label class="btn-candy cursor-pointer px-2.5 py-1 rounded-lg bg-emerald-400 text-white font-extrabold text-xs sm:text-sm flex items-center gap-1 hover:bg-emerald-500" title="上傳自己的照片">
-                    <span>📷</span><span>選照片</span>
+                <label class="btn-candy cursor-pointer px-2 py-1 rounded-lg bg-emerald-400 text-white font-extrabold text-xs flex items-center gap-1 hover:bg-emerald-500" title="上傳自己的照片">
+                    <span>📷</span><span class="hide-in-immersive">選照片</span>
                     <input type="file" id="image-upload" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
                 </label>
             </div>
         </div>
 
-        <!-- 右側群組：片數 (20/24/30) + 提示難易度 + 看原圖 + 語音開關 + 重玩 + 全螢幕 -->
+        <!-- 右側群組：提示模式 + 看原圖 + 音樂開關 + 語音開關 + 重洗 + 全螢幕 -->
         <div class="flex items-center gap-1.5 shrink-0">
-            <!-- 片數選擇 -->
-            <div class="flex items-center bg-pink-100 p-1 rounded-xl border border-pink-200 gap-1 shrink-0">
-                <button onclick="setDifficulty(4, 5)" id="diff-20" class="diff-btn btn-candy px-2 py-1 rounded-lg bg-pink-500 text-white font-black text-xs">
-                    20片
-                </button>
-                <button onclick="setDifficulty(4, 6)" id="diff-24" class="diff-btn btn-candy px-2 py-1 rounded-lg bg-white text-pink-700 font-black text-xs">
-                    24片
-                </button>
-                <button onclick="setDifficulty(5, 6)" id="diff-30" class="diff-btn btn-candy px-2 py-1 rounded-lg bg-white text-pink-700 font-black text-xs">
-                    30片
-                </button>
-            </div>
-
             <!-- 4段提示難易度循環按鈕 -->
             <button onclick="cycleHintLevel()" id="hint-btn" class="btn-candy px-2.5 py-1.5 rounded-xl bg-violet-500 text-white font-extrabold text-xs flex items-center gap-1" title="切換提示難易度">
                 <span>🖼️</span><span id="hint-label">邊框線索</span>
             </button>
 
-            <!-- 按住看原圖按鈕 (支援觸控與滑鼠) -->
+            <!-- 按住看原圖按鈕 -->
             <button id="peek-btn"
                 onmousedown="startPeek(event)"
                 onmouseup="stopPeek(event)"
@@ -183,18 +287,18 @@
                 <span>👀</span><span>看原圖</span>
             </button>
 
-            <!-- 語音與音效開關 -->
-            <button onclick="toggleSound()" id="sound-btn" class="btn-candy px-2.5 py-1.5 rounded-xl bg-sky-400 text-white font-extrabold text-xs flex items-center gap-1" title="語音與音效開關">
-                <span id="sound-icon">🔊</span><span id="sound-label">語音開</span>
-            </button>
-
             <!-- 背景音樂開關 -->
             <button onclick="toggleMusic()" id="music-btn" class="btn-candy px-2.5 py-1.5 rounded-xl bg-pink-400 text-white font-extrabold text-xs flex items-center gap-1" title="背景音樂開關">
                 <span id="music-icon">🎵</span><span id="music-label">音樂開</span>
             </button>
 
+            <!-- 語音與音效開關 -->
+            <button onclick="toggleSound()" id="sound-btn" class="btn-candy px-2.5 py-1.5 rounded-xl bg-sky-400 text-white font-extrabold text-xs flex items-center gap-1" title="語音與音效開關">
+                <span id="sound-icon">🗣️</span><span id="sound-label">語音開</span>
+            </button>
+
             <!-- 重新打亂 -->
-            <button onclick="manualResetPuzzle()" class="btn-candy w-8 h-8 rounded-xl bg-orange-400 text-white font-extrabold text-sm flex items-center justify-center" title="重新打亂">
+            <button onclick="manualResetPuzzle()" class="btn-candy w-8 h-8 rounded-xl bg-orange-400 text-white font-extrabold text-sm flex items-center justify-center" title="重洗拼圖">
                 🔄
             </button>
 
@@ -205,7 +309,9 @@
         </div>
     </header>
 
+    <!-- ========================================== -->
     <!-- 遊戲主畫布區 -->
+    <!-- ========================================== -->
     <main id="game-container">
         <canvas id="puzzle-canvas"></canvas>
 
@@ -217,7 +323,7 @@
             </div>
         </div>
 
-        <!-- iPad / iOS 沉浸模式提示氣泡 (僅點擊全螢幕按鈕時短暫顯示) -->
+        <!-- iPad / iOS 沉浸模式提示氣泡 -->
         <div id="ios-fullscreen-toast" class="hidden absolute top-3 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white px-4 py-2.5 rounded-2xl shadow-xl border border-sky-300/40 z-30 max-w-[90vw] text-center animate-toast">
             <div class="text-xs sm:text-sm font-bold leading-relaxed">
                 ✨ 已進入沉浸大畫面！<br>
@@ -252,7 +358,7 @@
 
     <script>
         /**
-         * 海洋派對快樂拼圖 (純淨無遮擋視野 + 繁體中文語音 + 中段三連音小號角旋律版)
+         * 海洋派對快樂拼圖 (首頁啟動器解鎖音訊 + 自然台灣女聲優化 + 專屬主題背景音樂版)
          */
 
         // ==========================================
@@ -271,6 +377,7 @@
         let cols = 5; // 預設 20 片 (4x5)
         let currentTheme = 0; // 0: 鯊魚派對, 1: 彩虹城堡, 2: 章魚音樂, 3: 自訂圖片
         let customImage = null;
+        let gameStarted = false;
 
         // 4段提示難易度：預設為 0 (邊框線索)
         const HINT_MODES = [
@@ -318,12 +425,13 @@
         let isCompleted = false;
 
         // ==========================================
-        // 2. 繁體中文語音互動 (zh-TW) + 多段式旋律音效引擎
+        // 2. 自然台灣女聲語音引擎 (zh-TW) + 音量自動閃避 (Audio Ducking)
         // ==========================================
         let audioCtx = null;
+        let bgmMasterGain = null; // 用於語音說話時平順降低背景音樂音量
         let preferredVoice = null;
-        let audioUnlocked = false;
-        let hasPlayedWelcome = false;
+        let isSpeakingNow = false;
+        let speechQueueTimer = null;
         let idleTimer = null;
 
         let milestonesSpoken = {
@@ -334,25 +442,56 @@
             lastTwo: false
         };
 
+        // 溫柔幼兒園大姊姊語氣短句
         const PRAISE_PHRASES = [
-            "哇，真厲害！",
-            "對了對了，就是這裡！",
-            "小手好靈巧喔！",
+            "哇～真厲害！",
+            "對了對了，就是這裡喔！",
+            "哇～小手好靈巧喔！",
             "好棒喔，繼續加油！",
-            "眼力真好，一下子就找到了！"
+            "眼力真好，一下子就找到了呢！"
         ];
         let praiseIndex = 0;
 
+        /**
+         * 智慧評分挑選最自然、不機械的台灣女聲 (Meijia / Google 國語（臺灣） / HsiaoChen 等)
+         */
         function loadPreferredVoice() {
             if (!('speechSynthesis' in window)) return;
             const voices = window.speechSynthesis.getVoices();
             if (!voices || voices.length === 0) return;
 
-            preferredVoice =
-                voices.find(v => v.lang === 'zh-TW' && /meijia|美佳|google|female|女/i.test(v.name)) ||
-                voices.find(v => v.lang === 'zh-TW') ||
-                voices.find(v => v.lang.toLowerCase().startsWith('zh-hant')) ||
-                voices.find(v => v.lang.toLowerCase().startsWith('zh'));
+            let bestVoice = null;
+            let bestScore = -999;
+
+            voices.forEach(v => {
+                const lang = (v.lang || '').toLowerCase();
+                const name = (v.name || '').toLowerCase();
+                let score = 0;
+
+                // 語言權重：嚴格優先台灣繁體中文
+                if (lang === 'zh-tw' || lang === 'zh_tw') score += 100;
+                else if (lang.includes('hant')) score += 80;
+                else if (lang.startsWith('zh')) score += 40;
+                else return; // 排除非中文語音
+
+                // 高品質神經網路 / 增強版女聲加分
+                if (/meijia|美佳/.test(name)) score += 65;          // Apple iOS/macOS 台灣女聲
+                if (/google 國語|google.*taiwan|google.*zh-tw/.test(name)) score += 60; // Android/Chrome 自然台灣女聲
+                if (/hsiaochen|曉臻|yating|雅婷|hanhan|涵涵/.test(name)) score += 60; // Microsoft 自然台灣女聲
+                if (/natural|neural|enhanced|premium|online/.test(name)) score += 45;
+                if (/female|女/.test(name)) score += 20;
+
+                // 扣分：避開生硬男聲或粵語/大陸普通話
+                if (/male|男|zhiwei|哲偉|yunxi|yunjian|sinji|tingting|ting-ting/.test(name)) score -= 50;
+                if (lang === 'zh-hk' || lang === 'zh-cn') score -= 35;
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestVoice = v;
+                }
+            });
+
+            preferredVoice = bestVoice || voices.find(v => v.lang.toLowerCase().includes('zh')) || null;
         }
 
         if ('speechSynthesis' in window) {
@@ -366,6 +505,9 @@
                 const AudioContextClass = window.AudioContext || window.webkitAudioContext;
                 if (AudioContextClass) {
                     audioCtx = new AudioContextClass();
+                    bgmMasterGain = audioCtx.createGain();
+                    bgmMasterGain.gain.setValueAtTime(1.0, audioCtx.currentTime);
+                    bgmMasterGain.connect(audioCtx.destination);
                 }
             }
             if (audioCtx && audioCtx.state === 'suspended') {
@@ -374,13 +516,103 @@
             return audioCtx;
         }
 
+        // 說話時自動調低背景音樂 (Audio Ducking)，講完恢復
+        function duckBgmVolume(isSpeaking) {
+            isSpeakingNow = isSpeaking;
+            if (!audioCtx || !bgmMasterGain) return;
+            try {
+                const now = audioCtx.currentTime;
+                bgmMasterGain.gain.cancelScheduledValues(now);
+                bgmMasterGain.gain.setValueAtTime(bgmMasterGain.gain.value, now);
+                bgmMasterGain.gain.linearRampToValueAtTime(isSpeaking ? 0.25 : 1.0, now + 0.18);
+            } catch (e) {}
+        }
+
+        /**
+         * 分段自然語調朗讀：將長句依逗號/驚嘆號自然切分，避免一口氣念完的機械感
+         */
+        function speakZh(text, interrupt = true) {
+            if (!soundEnabled) return;
+            if (!('speechSynthesis' in window)) return;
+
+            try {
+                if (speechQueueTimer) {
+                    clearTimeout(speechQueueTimer);
+                    speechQueueTimer = null;
+                }
+                if (interrupt) {
+                    window.speechSynthesis.cancel();
+                }
+                if (!preferredVoice) loadPreferredVoice();
+
+                // 依標點符號自然斷句，保留語氣停頓
+                const segments = text
+                    .split(/(?<=[，！。？～])/)
+                    .map(s => s.trim())
+                    .filter(s => s.length > 0);
+
+                if (segments.length === 0) return;
+
+                duckBgmVolume(true);
+
+                const speakSegmentAt = (idx) => {
+                    if (!soundEnabled || idx >= segments.length) {
+                        duckBgmVolume(false);
+                        return;
+                    }
+
+                    const utter = new SpeechSynthesisUtterance(segments[idx]);
+                    utter.lang = 'zh-TW';
+                    if (preferredVoice) utter.voice = preferredVoice;
+                    // 自然溫暖大姊姊參數：語速不急促 (0.94)、音調柔和微揚 (1.12)
+                    utter.rate = 0.94;
+                    utter.pitch = 1.12;
+                    utter.volume = 1.0;
+
+                    utter.onend = () => {
+                        if (idx + 1 < segments.length) {
+                            speechQueueTimer = setTimeout(() => speakSegmentAt(idx + 1), 130);
+                        } else {
+                            duckBgmVolume(false);
+                        }
+                    };
+                    utter.onerror = () => {
+                        duckBgmVolume(false);
+                    };
+
+                    window.speechSynthesis.speak(utter);
+                };
+
+                speakSegmentAt(0);
+            } catch (e) {
+                duckBgmVolume(false);
+            }
+        }
+
+        function resetIdleTimer() {
+            if (idleTimer) clearTimeout(idleTimer);
+            if (!gameStarted || isCompleted || !soundEnabled) return;
+
+            idleTimer = setTimeout(() => {
+                if (gameStarted && !isCompleted && soundEnabled && !draggingPiece && !isSpeakingNow) {
+                    const idlePrompts = [
+                        "慢慢找沒關係喔～看看哪一片的顏色跟邊框一樣呢？",
+                        "可以先找找看四個角落的拼圖喔，加油！",
+                        "如果不知道拼哪裡，可以按住上面的看原圖小眼睛喔！"
+                    ];
+                    const msg = idlePrompts[Math.floor(Math.random() * idlePrompts.length)];
+                    speakZh(msg, false);
+                }
+            }, 18000);
+        }
+
         // ==========================================
-        // 2B. 不同拼圖專屬背景音樂引擎 (Web Audio API 木琴/音樂盒)
+        // 2B. 不同拼圖專屬可愛背景音樂引擎 (4首不同曲風)
         // ==========================================
         const BGM_TRACKS = {
             // 0: 鯊魚派對 - 輕快活潑 C 大調海洋圓舞曲 (Marimba)
             0: {
-                tempo: 138,
+                tempo: 136,
                 wave: 'triangle',
                 bassWave: 'sine',
                 vol: 0.055,
@@ -414,7 +646,7 @@
             },
             // 2: 章魚音樂 - 俏皮跳躍 G 大調木琴小舞曲 (Staccato Xylophone)
             2: {
-                tempo: 148,
+                tempo: 146,
                 wave: 'triangle',
                 bassWave: 'triangle',
                 vol: 0.052,
@@ -455,7 +687,7 @@
         let bgmNextBassTime = 0;
 
         function scheduleBgmTone(freq, startTime, duration, waveType, peakGain) {
-            if (!audioCtx || !musicEnabled || freq <= 0) return;
+            if (!audioCtx || !bgmMasterGain || !musicEnabled || freq <= 0) return;
             try {
                 const osc = audioCtx.createOscillator();
                 const filter = audioCtx.createBiquadFilter();
@@ -464,7 +696,6 @@
                 osc.type = waveType;
                 osc.frequency.setValueAtTime(freq, startTime);
 
-                // 低通濾波器讓音色溫潤像木琴/音樂盒，不刺耳
                 filter.type = 'lowpass';
                 filter.frequency.setValueAtTime(1600, startTime);
 
@@ -474,7 +705,7 @@
 
                 osc.connect(filter);
                 filter.connect(gain);
-                gain.connect(audioCtx.destination);
+                gain.connect(bgmMasterGain);
 
                 osc.start(startTime);
                 osc.stop(startTime + duration);
@@ -526,60 +757,6 @@
             }
         }
 
-        function unlockAudioAndWelcome() {
-            ensureAudio();
-            if (musicEnabled && !bgmTimer) {
-                startBgm(false);
-            }
-            if (audioUnlocked) return;
-            audioUnlocked = true;
-            loadPreferredVoice();
-
-            if (!hasPlayedWelcome && soundEnabled) {
-                hasPlayedWelcome = true;
-                speakZh("歡迎來到海洋派對拼圖！我們一起把可愛的小鯊魚拼起來吧！", true);
-            }
-        }
-
-        // 純語音播報（無文字氣泡遮擋畫面）
-        function speakZh(text, interrupt = true) {
-            if (!soundEnabled) return;
-            if (!('speechSynthesis' in window)) return;
-
-            try {
-                if (interrupt) {
-                    window.speechSynthesis.cancel();
-                }
-                if (!preferredVoice) loadPreferredVoice();
-
-                const utter = new SpeechSynthesisUtterance(text);
-                utter.lang = 'zh-TW';
-                if (preferredVoice) utter.voice = preferredVoice;
-                utter.pitch = 1.22;
-                utter.rate = 0.96;
-                utter.volume = 1.0;
-
-                window.speechSynthesis.speak(utter);
-            } catch (e) {}
-        }
-
-        function resetIdleTimer() {
-            if (idleTimer) clearTimeout(idleTimer);
-            if (isCompleted || !soundEnabled) return;
-
-            idleTimer = setTimeout(() => {
-                if (!isCompleted && soundEnabled && !draggingPiece) {
-                    const idlePrompts = [
-                        "慢慢找沒關係喔，看看哪一片的顏色跟邊框一樣呢？",
-                        "可以先找找看四個角落的拼圖喔，加油！",
-                        "如果不知道拼哪裡，可以按住上面的看原圖小眼睛喔！"
-                    ];
-                    const msg = idlePrompts[Math.floor(Math.random() * idlePrompts.length)];
-                    speakZh(msg, false);
-                }
-            }, 18000);
-        }
-
         // 抓取拼圖時的輕快氣泡音
         function playPickupSound() {
             if (!soundEnabled) return;
@@ -589,8 +766,8 @@
                 const osc = ac.createOscillator();
                 const gain = ac.createGain();
                 osc.type = 'sine';
-                osc.frequency.setValueAtTime(360, ac.currentTime);
-                osc.frequency.exponentialRampToValueAtTime(560, ac.currentTime + 0.08);
+                osc.frequency.setValueAtTime(380, ac.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(580, ac.currentTime + 0.08);
                 gain.gain.setValueAtTime(0.13, ac.currentTime);
                 gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.09);
                 osc.connect(gain);
@@ -600,7 +777,7 @@
             } catch (e) {}
         }
 
-        // 一般拼對一片：清脆木琴雙音叮咚 (D5 -> A5)
+        // 一般拼對一片：清脆木琴雙音叮咚
         function playSnapSound() {
             if (!soundEnabled) return;
             const ac = ensureAudio();
@@ -623,17 +800,16 @@
             } catch (e) {}
         }
 
-        // 中段里程碑 (25%, 50%, 75%)：歡快「三連音上升小號角」旋律
+        // 中段里程碑 (25%, 50%, 75%)：歡快「上升三連音小號角」
         function playMilestoneFanfare(stage = 1) {
             if (!soundEnabled) return;
             const ac = ensureAudio();
             if (!ac) return;
             try {
-                // 隨階段音高逐步上揚，聽覺成就感越來越強
                 const sets = {
-                    1: [523.25, 659.25, 783.99, 1046.50], // 25%: C5 E5 G5 C6
-                    2: [587.33, 739.99, 880.00, 1174.66], // 50%: D5 F#5 A5 D6
-                    3: [659.25, 830.61, 987.77, 1318.51]  // 75%: E5 G#5 B5 E6
+                    1: [523.25, 659.25, 783.99, 1046.50],
+                    2: [587.33, 739.99, 880.00, 1174.66],
+                    3: [659.25, 830.61, 987.77, 1318.51]
                 };
                 const notes = sets[stage] || sets[1];
                 notes.forEach((freq, idx) => {
@@ -681,7 +857,7 @@
 
         // 統一處理拼對一片時的「語音 + 階段旋律」回饋
         function triggerSnapFeedback(lockedCount, total) {
-            if (lockedCount >= total) return; // 全部完成交給勝利慶祝
+            if (lockedCount >= total) return;
 
             const ratio = lockedCount / total;
 
@@ -689,7 +865,7 @@
             if (ratio >= 0.75 && !milestonesSpoken.q75) {
                 milestonesSpoken.q75 = true;
                 playMilestoneFanfare(3);
-                speakZh("太厲害了，只剩最後幾片就全部完成了，加油加油！", true);
+                speakZh("太厲害了，只剩最後幾片就全部完成啦，加油加油！", true);
                 return;
             }
 
@@ -697,7 +873,7 @@
             if (ratio >= 0.50 && !milestonesSpoken.q50) {
                 milestonesSpoken.q50 = true;
                 playMilestoneFanfare(2);
-                speakZh("哇！已經完成一半了耶！小動物快要出來跟妳玩囉，再加把勁！", true);
+                speakZh("哇！已經完成一半囉！小動物快要出來跟妳玩啦，再加把勁！", true);
                 return;
             }
 
@@ -709,20 +885,19 @@
                 return;
             }
 
-            // 非里程碑片數：播放清脆木琴雙音叮咚
             playSnapSound();
 
             // 4. 拼對第一片
             if (lockedCount === 1 && !milestonesSpoken.first) {
                 milestonesSpoken.first = true;
-                speakZh("好棒喔！拼對第一片了！繼續找找看下一片在哪裡？", true);
+                speakZh("太棒啦！拼對第一片囉，繼續找找看下一片在哪裡吧！", true);
                 return;
             }
 
             // 5. 只剩最後兩片
             if (total - lockedCount === 2 && !milestonesSpoken.lastTwo) {
                 milestonesSpoken.lastTwo = true;
-                speakZh("只剩最後兩片囉，眼力真好！", true);
+                speakZh("太厲害了，只剩最後兩片囉！", true);
                 return;
             }
 
@@ -735,7 +910,144 @@
         }
 
         // ==========================================
-        // 3. 兒童繪本風向量插畫繪製引擎 (含外框延伸邊緣圖案)
+        // 3. 歡迎首頁控制邏輯 (確保首頁點擊立刻啟動音樂與語音)
+        // ==========================================
+        function renderWelcomeThumbnails() {
+            [0, 1, 2].forEach(idx => {
+                const thumb = document.getElementById(`thumb-${idx}`);
+                if (!thumb) return;
+                const tCtx = thumb.getContext('2d');
+                tCtx.clearRect(0, 0, thumb.width, thumb.height);
+                tCtx.save();
+                tCtx.scale(thumb.width / 1000, thumb.height / 850);
+                if (idx === 0) drawSharkPartyTheme(tCtx, 1000, 850);
+                else if (idx === 1) drawRainbowCastleTheme(tCtx, 1000, 850);
+                else if (idx === 2) drawOctopusConcertTheme(tCtx, 1000, 850);
+                tCtx.restore();
+            });
+        }
+
+        function updateWelcomeSelectionUI() {
+            // 主題卡片高亮
+            [0, 1, 2, 3].forEach(idx => {
+                const el = document.getElementById(`start-theme-${idx}`);
+                if (!el) return;
+                if (idx === currentTheme) {
+                    el.classList.add('ring-4', 'ring-amber-400', 'bg-amber-100');
+                    el.classList.remove('bg-sky-50', 'bg-emerald-50');
+                } else {
+                    el.classList.remove('ring-4', 'ring-amber-400', 'bg-amber-100');
+                    el.classList.add(idx === 3 ? 'bg-emerald-50' : 'bg-sky-50');
+                }
+            });
+
+            // 片數卡片高亮
+            const total = rows * cols;
+            [20, 24, 30].forEach(num => {
+                const el = document.getElementById(`start-diff-${num}`);
+                if (!el) return;
+                if (num === total) {
+                    el.className = "start-diff-card btn-candy py-2 px-3 rounded-2xl bg-pink-500 text-white font-black text-sm sm:text-base ring-4 ring-pink-300/70";
+                } else {
+                    el.className = "start-diff-card btn-candy py-2 px-3 rounded-2xl bg-pink-50 text-pink-800 border-2 border-pink-200 font-black text-sm sm:text-base";
+                }
+            });
+
+            // 提示模式高亮
+            [0, 1, 2, 3].forEach(idx => {
+                const el = document.getElementById(`start-hint-${idx}`);
+                if (!el) return;
+                if (idx === hintLevel) {
+                    el.className = "start-hint-card btn-candy py-2 px-1 rounded-xl bg-violet-500 text-white font-black text-xs sm:text-sm ring-4 ring-violet-300/70";
+                } else {
+                    el.className = "start-hint-card btn-candy py-2 px-1 rounded-xl bg-slate-100 text-slate-700 font-black text-xs sm:text-sm";
+                }
+            });
+        }
+
+        function selectStartTheme(idx) {
+            currentTheme = idx;
+            updateWelcomeSelectionUI();
+            ensureAudio();
+            playPickupSound();
+        }
+
+        function selectStartDiff(r, c) {
+            rows = r;
+            cols = c;
+            updateWelcomeSelectionUI();
+            ensureAudio();
+            playPickupSound();
+        }
+
+        function selectStartHint(level) {
+            hintLevel = level;
+            updateWelcomeSelectionUI();
+            ensureAudio();
+            playPickupSound();
+        }
+
+        function handleStartImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const img = new Image();
+                img.onload = function () {
+                    customImage = img;
+                    currentTheme = 3;
+                    const thumbImg = document.getElementById('custom-thumb-img');
+                    const thumbIcon = document.getElementById('custom-thumb-icon');
+                    thumbImg.src = e.target.result;
+                    thumbImg.classList.remove('hidden');
+                    thumbIcon.classList.add('hidden');
+                    updateWelcomeSelectionUI();
+                    ensureAudio();
+                    playPickupSound();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // 點擊「▶️ 開始玩！」按鈕：核心使用者手勢，立即啟動專屬音樂與歡迎語音！
+        function startGameFromWelcome() {
+            gameStarted = true;
+            document.getElementById('welcome-screen').classList.add('hidden');
+
+            // 同步頂部工具列按鈕狀態
+            syncTopBarThemeUI(currentTheme);
+            syncTopBarHintUI(hintLevel);
+
+            // 初始化並重排拼圖
+            initPuzzle();
+
+            // 1. 立即解鎖並播放當前主題專屬背景音樂
+            ensureAudio();
+            if (musicEnabled) {
+                startBgm(true);
+            }
+
+            // 2. 立即載入並播放溫暖自然台灣女聲歡迎詞
+            loadPreferredVoice();
+            const themeGreetings = [
+                "歡迎來到海洋派對拼圖！我們一起把可愛的小鯊魚拼起來吧！",
+                "歡迎來到彩虹城堡！我們一起把漂亮的城堡拼起來吧！",
+                "歡迎來到章魚音樂會！我們一起把快樂的小章魚拼起來吧！",
+                "歡迎來到專屬照片拼圖！我們一起把照片拼起來吧！"
+            ];
+            playMilestoneFanfare(1);
+            speakZh(themeGreetings[currentTheme] || themeGreetings[0], true);
+        }
+
+        function openWelcomeScreen() {
+            updateWelcomeSelectionUI();
+            document.getElementById('welcome-screen').classList.remove('hidden');
+            playPickupSound();
+        }
+
+        // ==========================================
+        // 4. 兒童繪本風向量插畫繪製引擎 (含外框延伸邊緣圖案)
         // ==========================================
         function renderThemeArtwork(themeIndex) {
             const fw = fullArtCanvas.width;
@@ -878,7 +1190,6 @@
             c.lineJoin = 'round';
             c.lineCap = 'round';
 
-            // 背鰭
             c.beginPath();
             c.moveTo(-25, -95);
             c.quadraticCurveTo(5, -148, 25, -135);
@@ -890,7 +1201,6 @@
             c.strokeStyle = outlineColor;
             c.stroke();
 
-            // 側鰭
             c.beginPath();
             c.moveTo(-115, 25);
             c.quadraticCurveTo(-165, 55, -145, 85);
@@ -907,7 +1217,6 @@
             c.fill();
             c.stroke();
 
-            // 身體
             c.beginPath();
             c.ellipse(0, 10, 135, 118, 0, 0, Math.PI * 2);
             c.fillStyle = bodyColor;
@@ -916,7 +1225,6 @@
             c.strokeStyle = outlineColor;
             c.stroke();
 
-            // 肚皮臉頰白區
             c.save();
             c.beginPath();
             c.ellipse(0, 10, 131, 114, 0, 0, Math.PI * 2);
@@ -936,7 +1244,6 @@
             c.stroke();
             c.restore();
 
-            // 眼睛
             const drawEye = (ex, ey, wink = false) => {
                 c.save();
                 c.translate(ex, ey);
@@ -1053,7 +1360,6 @@
 
             drawCuteShark(c, 285, 220, 1.04, '#EC3E7C', '#FFF7ED', '#6B2138', 'wink', 0.25);
 
-            // 橘色小河豚
             c.save();
             c.translate(855, 295);
             c.lineJoin = 'round';
@@ -1292,7 +1598,7 @@
         }
 
         // ==========================================
-        // 4. 拼圖幾何與散落托盤座標計算 (保證精準片數)
+        // 5. 拼圖幾何與散落托盤座標計算 (保證精準片數)
         // ==========================================
         function getRandomTrayPosition(pw, ph) {
             const cw = viewWidth;
@@ -1381,7 +1687,6 @@
                 }
             }
 
-            // 打亂疊放順序
             for (let i = pieces.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
                 [pieces[i], pieces[j]] = [pieces[j], pieces[i]];
@@ -1481,7 +1786,7 @@
         }
 
         // ==========================================
-        // 5. iPad Safari / 手機安全尺寸偵測與 Retina 縮放
+        // 6. iPad Safari / 手機安全尺寸偵測與 Retina 縮放
         // ==========================================
         function resizeCanvas() {
             const oldBoard = { ...board };
@@ -1559,7 +1864,7 @@
         }
 
         // ==========================================
-        // 6. 粒子慶祝特效 (星星與彩帶)
+        // 7. 粒子慶祝特效 (星星與彩帶)
         // ==========================================
         function spawnSnapStars(cx, cy) {
             const colors = ['#FACC15', '#F472B6', '#38BDF8', '#4ADE80', '#FB923C'];
@@ -1628,7 +1933,7 @@
         }
 
         // ==========================================
-        // 7. 主渲染迴圈 (實體木紋凹槽底板 + 邊框線索)
+        // 8. 主渲染迴圈 (實體木紋凹槽底板 + 邊框線索)
         // ==========================================
         function roundRect(c, x, y, w, h, r) {
             c.beginPath();
@@ -1659,7 +1964,7 @@
             ctx.fill();
             ctx.restore();
 
-            // 2. 外框延伸插畫 (除非切換到「無提示」)
+            // 2. 外框延伸插畫
             ctx.save();
             roundRect(ctx, bx, by, bw, bh, outerRadius);
             ctx.clip();
@@ -1801,7 +2106,7 @@
         }
 
         // ==========================================
-        // 8. 觸控與滑鼠拖曳 + 自動磁吸對齊
+        // 9. 觸控與滑鼠拖曳 + 自動磁吸對齊
         // ==========================================
         function getPointerPos(e) {
             const rect = canvas.getBoundingClientRect();
@@ -1814,7 +2119,8 @@
         }
 
         function onPointerDown(e) {
-            unlockAudioAndWelcome();
+            ensureAudio();
+            if (musicEnabled && !bgmTimer && gameStarted) startBgm(false);
             resetIdleTimer();
             if (isCompleted) return;
             const pos = getPointerPos(e);
@@ -1893,7 +2199,7 @@
         window.addEventListener('touchcancel', onPointerUp);
 
         // ==========================================
-        // 9. 全螢幕切換引擎 (支援標準 Fullscreen API + iPadOS 沉浸模式)
+        // 10. 全螢幕切換引擎 (支援標準 Fullscreen API + iPadOS 沉浸模式)
         // ==========================================
         function updateFullscreenButtonUI(active) {
             const btn = document.getElementById('fullscreen-btn');
@@ -1922,7 +2228,7 @@
         }
 
         async function toggleFullscreen() {
-            unlockAudioAndWelcome();
+            ensureAudio();
             const docEl = document.documentElement;
             const isStandardFullscreen = !!(
                 document.fullscreenElement ||
@@ -1986,7 +2292,7 @@
         });
 
         // ==========================================
-        // 10. UI 控制按鈕與響應式監聽
+        // 11. UI 控制按鈕與響應式監聽
         // ==========================================
         function updateProgressUI() {
             const lockedCount = pieces.filter(p => p.isLocked).length;
@@ -2001,17 +2307,14 @@
                 if (idleTimer) clearTimeout(idleTimer);
                 playVictoryFanfare();
                 spawnVictoryConfetti();
-                speakZh("太棒了！全部拼完了！妳真是拼圖小天才，給自己拍拍手！", true);
+                speakZh("哇！全部拼完啦，妳真是拼圖小天才，給自己拍拍手吧！", true);
                 setTimeout(() => {
                     document.getElementById('victory-modal').classList.remove('hidden');
                 }, 550);
             }
         }
 
-        function selectTheme(index) {
-            audioUnlocked = true;
-            hasPlayedWelcome = true;
-            currentTheme = index;
+        function syncTopBarThemeUI(index) {
             document.querySelectorAll('.theme-btn').forEach((btn, idx) => {
                 if (idx === index) {
                     btn.classList.remove('bg-white', 'text-sky-800');
@@ -2021,6 +2324,18 @@
                     btn.classList.remove('bg-amber-300', 'text-amber-950', 'ring-2', 'ring-amber-400');
                 }
             });
+        }
+
+        function syncTopBarHintUI(level) {
+            const mode = HINT_MODES[level];
+            const btn = document.getElementById('hint-btn');
+            btn.className = `btn-candy px-2.5 py-1.5 rounded-xl font-extrabold text-xs flex items-center gap-1 ${mode.color}`;
+            btn.innerHTML = `<span>${mode.icon}</span><span id="hint-label">${mode.label}</span>`;
+        }
+
+        function selectTheme(index) {
+            currentTheme = index;
+            syncTopBarThemeUI(index);
             initPuzzle();
             if (musicEnabled) startBgm(true);
             playPickupSound();
@@ -2033,39 +2348,12 @@
             selectTheme((currentTheme + 1) % 3);
         }
 
-        function setDifficulty(r, c) {
-            audioUnlocked = true;
-            hasPlayedWelcome = true;
-            rows = r;
-            cols = c;
-            const total = r * c;
-            [20, 24, 30].forEach(num => {
-                const btn = document.getElementById(`diff-${num}`);
-                if (num === total) {
-                    btn.classList.remove('bg-white', 'text-pink-700');
-                    btn.classList.add('bg-pink-500', 'text-white');
-                } else {
-                    btn.classList.add('bg-white', 'text-pink-700');
-                    btn.classList.remove('bg-pink-500', 'text-white');
-                }
-            });
-            initPuzzle();
-            playPickupSound();
-
-            const zhNums = { 20: "二十", 24: "二十四", 30: "三十" };
-            speakZh(`換成${zhNums[total] || total}片拼圖囉，準備好了嗎？`, true);
-        }
-
         function cycleHintLevel() {
-            audioUnlocked = true;
-            hasPlayedWelcome = true;
             hintLevel = (hintLevel + 1) % HINT_MODES.length;
-            const mode = HINT_MODES[hintLevel];
-            const btn = document.getElementById('hint-btn');
-            btn.className = `btn-candy px-2.5 py-1.5 rounded-xl font-extrabold text-xs flex items-center gap-1 ${mode.color}`;
-            btn.innerHTML = `<span>${mode.icon}</span><span id="hint-label">${mode.label}</span>`;
+            syncTopBarHintUI(hintLevel);
             playPickupSound();
 
+            const mode = HINT_MODES[hintLevel];
             const modeVoice = {
                 bezel: "切換成邊框線索，看看外框的圖案提示喔！",
                 outer: "切換成外圈提示，先從四個邊邊開始拼吧！",
@@ -2077,7 +2365,7 @@
 
         function startPeek(e) {
             if (e && e.cancelable) e.preventDefault();
-            unlockAudioAndWelcome();
+            ensureAudio();
             document.getElementById('peek-card').classList.remove('hidden');
         }
 
@@ -2087,8 +2375,6 @@
         }
 
         function toggleSound() {
-            audioUnlocked = true;
-            hasPlayedWelcome = true;
             soundEnabled = !soundEnabled;
             const btn = document.getElementById('sound-btn');
             const icon = document.getElementById('sound-icon');
@@ -2097,7 +2383,7 @@
             if (soundEnabled) {
                 btn.classList.remove('bg-slate-400');
                 btn.classList.add('bg-sky-400');
-                icon.textContent = '🔊';
+                icon.textContent = '🗣️';
                 label.textContent = '語音開';
                 playPickupSound();
                 speakZh("語音打開囉，我們一起玩吧！", true);
@@ -2106,17 +2392,16 @@
                 btn.classList.remove('bg-sky-400');
                 btn.classList.add('bg-slate-400');
                 icon.textContent = '🔇';
-                label.textContent = '靜音';
+                label.textContent = '語音關';
                 if ('speechSynthesis' in window) {
                     window.speechSynthesis.cancel();
                 }
+                duckBgmVolume(false);
                 if (idleTimer) clearTimeout(idleTimer);
             }
         }
 
         function toggleMusic() {
-            audioUnlocked = true;
-            hasPlayedWelcome = true;
             musicEnabled = !musicEnabled;
             const btn = document.getElementById('music-btn');
             const icon = document.getElementById('music-icon');
@@ -2138,8 +2423,6 @@
         }
 
         function handleImageUpload(event) {
-            audioUnlocked = true;
-            hasPlayedWelcome = true;
             const file = event.target.files[0];
             if (!file) return;
             const reader = new FileReader();
@@ -2148,14 +2431,11 @@
                 img.onload = function () {
                     customImage = img;
                     currentTheme = 3;
-                    document.querySelectorAll('.theme-btn').forEach(btn => {
-                        btn.classList.add('bg-white', 'text-sky-800');
-                        btn.classList.remove('bg-amber-300', 'text-amber-950', 'ring-2', 'ring-amber-400');
-                    });
+                    syncTopBarThemeUI(3);
                     initPuzzle();
                     if (musicEnabled) startBgm(true);
                     playMilestoneFanfare(1);
-                    speakZh("哇，是專屬照片拼圖耶！我們一起拼起來吧！", true);
+                    speakZh("哇～是專屬照片拼圖耶！我們一起拼起來吧！", true);
                 };
                 img.src = e.target.result;
             };
@@ -2163,8 +2443,6 @@
         }
 
         function manualResetPuzzle() {
-            audioUnlocked = true;
-            hasPlayedWelcome = true;
             initPuzzle();
             playPickupSound();
             speakZh("拼圖重新打亂囉，再挑戰一次吧！", true);
@@ -2188,6 +2466,8 @@
         }
 
         window.onload = function () {
+            renderWelcomeThumbnails();
+            updateWelcomeSelectionUI();
             initPuzzle();
             setTimeout(() => {
                 resizeCanvas();
@@ -2198,3 +2478,4 @@
     </script>
 </body>
 </html>
+```
