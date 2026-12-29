@@ -144,7 +144,7 @@
 <body class="flex flex-col w-full h-full">
 
     <!-- ========================================== -->
-    <!-- 歡迎首頁遮罩 (解鎖音訊 + 家長語音試聽與模式設定) -->
+    <!-- 歡迎首頁遮罩 (解鎖音訊 + 家長語音試聽與口音/模式設定) -->
     <!-- ========================================== -->
     <div id="welcome-screen" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
          style="background-color: #BAE6FD; background-image: radial-gradient(#7DD3FC 2.5px, transparent 2.5px); background-size: 28px 28px; touch-action: pan-y;">
@@ -229,19 +229,34 @@
                 </div>
             </div>
 
-            <!-- 4. 家長貼心聲音設定 (試聽聲音 + 語音/純音效切換) -->
-            <div class="mb-4 bg-sky-50/90 border-2 border-sky-200 rounded-2xl p-2.5">
-                <div class="text-[11px] font-black text-sky-700 mb-1.5 flex items-center justify-center gap-1">
-                    <span>🎧</span><span>台灣國語聲音設定（可先試聽確認發音）</span>
+            <!-- 4. 家長貼心聲音設定 (台灣國語 / 普通話雙切換 + 試聽聲音 + 診斷標籤) -->
+            <div class="mb-4 bg-sky-50/95 border-2 border-sky-200 rounded-2xl p-2.5">
+                <div class="flex items-center justify-between gap-1 mb-1.5 px-1">
+                    <span class="text-[11px] font-black text-sky-800 flex items-center gap-1">
+                        <span>🎧</span><span>聲音設定</span>
+                    </span>
+                    <span id="voice-status-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-200/80 text-sky-900 truncate max-w-[68%]">
+                        偵測語音中...
+                    </span>
                 </div>
-                <div class="flex items-center gap-1.5">
-                    <button onclick="setStartVoiceMode('voice')" id="start-voice-on" class="btn-candy flex-1 py-1.5 px-2 rounded-xl bg-sky-500 text-white font-black text-xs flex items-center justify-center gap-1 ring-2 ring-sky-300">
-                        <span>🗣️</span><span>語音＋音效</span>
+
+                <div class="grid grid-cols-3 gap-1.5 mb-1.5">
+                    <button onclick="setVoiceProfile('tw')" id="btn-voice-tw" class="btn-candy py-1.5 px-1.5 rounded-xl bg-sky-500 text-white font-black text-xs flex items-center justify-center gap-1 ring-2 ring-sky-300">
+                        <span>🇹🇼</span><span>台灣國語</span>
                     </button>
-                    <button onclick="setStartVoiceMode('sfx')" id="start-voice-off" class="btn-candy flex-1 py-1.5 px-2 rounded-xl bg-white text-slate-700 border border-slate-200 font-black text-xs flex items-center justify-center gap-1">
+                    <button onclick="setVoiceProfile('cn')" id="btn-voice-cn" class="btn-candy py-1.5 px-1.5 rounded-xl bg-white text-slate-700 border border-slate-200 font-black text-xs flex items-center justify-center gap-1">
+                        <span>🗣️</span><span>普通話</span>
+                    </button>
+                    <button onclick="setVoiceProfile('sfx')" id="btn-voice-sfx" class="btn-candy py-1.5 px-1.5 rounded-xl bg-white text-slate-700 border border-slate-200 font-black text-xs flex items-center justify-center gap-1">
                         <span>🔔</span><span>純音效</span>
                     </button>
-                    <button onclick="testVoiceSample()" class="btn-candy py-1.5 px-3 rounded-xl bg-amber-200 text-amber-950 border border-amber-300 font-black text-xs flex items-center justify-center gap-1" title="試聽台灣國語發音">
+                </div>
+
+                <div class="flex items-center justify-between gap-2 bg-white/80 rounded-xl px-2.5 py-1.5 border border-sky-100">
+                    <span id="voice-helper-tip" class="text-[10px] font-bold text-slate-500 text-left leading-tight">
+                        若 iOS 仍抓到粵語，可切換「普通話」或「純音效」
+                    </span>
+                    <button onclick="testVoiceSample()" class="btn-candy py-1 px-2.5 rounded-lg bg-amber-300 text-amber-950 border border-amber-400 font-black text-xs flex items-center gap-1 shrink-0">
                         <span>🔊</span><span>試聽聲音</span>
                     </button>
                 </div>
@@ -310,9 +325,9 @@
                 <span id="music-icon">🎵</span><span id="music-label">音樂開</span>
             </button>
 
-            <!-- 語音＋音效 / 純音效 切換 -->
-            <button onclick="toggleSound()" id="sound-btn" class="btn-candy px-2.5 py-1.5 rounded-xl bg-sky-500 text-white font-extrabold text-xs flex items-center gap-1" title="切換語音＋音效 或 純音效">
-                <span id="sound-icon">🗣️</span><span id="sound-label">語音＋音效</span>
+            <!-- 語音＋音效 / 純音效 循環切換 -->
+            <button onclick="cycleVoiceProfileTopBar()" id="sound-btn" class="btn-candy px-2.5 py-1.5 rounded-xl bg-sky-500 text-white font-extrabold text-xs flex items-center gap-1" title="切換台灣國語 / 普通話 / 純音效">
+                <span id="sound-icon">🇹🇼</span><span id="sound-label">台灣國語</span>
             </button>
 
             <!-- 重新打亂 -->
@@ -376,7 +391,8 @@
 
     <script>
         /**
-         * 海洋派對快樂拼圖 (嚴格鎖定台灣國語女聲 zh-TW + 排除粵語引擎 + 首頁試聽與雙模式版)
+         * 海洋派對快樂拼圖
+         * 徹底根治 iOS/iPadOS 粵語覆寫 Bug：嚴格白名單過濾 + 台灣國語/普通話雙設定 + 首頁試聽診斷
          */
 
         // ==========================================
@@ -406,8 +422,8 @@
         ];
         let hintLevel = 0;
 
-        // 聲音狀態：voiceEnabled 控制台灣國語人聲，sfxEnabled 保持清脆音效，musicEnabled 控制背景音樂
-        let voiceEnabled = true;
+        // 語音設定模式: 'tw' (台灣國語), 'cn' (普通話備援), 'sfx' (純音效無語音)
+        let voiceProfile = 'tw';
         let sfxEnabled = true;
         let musicEnabled = true;
         let isImmersive = false;
@@ -446,11 +462,12 @@
         let isCompleted = false;
 
         // ==========================================
-        // 2. 嚴格台灣國語女聲引擎 (徹底封鎖香港粵語 zh-HK / Sinji / yue)
+        // 2. 粵語根治版國語引擎 (嚴格白名單 + 絕不綁定粵語 Voice + iOS WebKit 診斷)
         // ==========================================
         let audioCtx = null;
-        let bgmMasterGain = null; // 說話時平順降低背景音樂音量 (Audio Ducking)
-        let preferredVoice = null;
+        let bgmMasterGain = null;
+        let selectedTwVoice = null;
+        let selectedCnVoice = null;
         let isSpeakingNow = false;
         let speechQueueTimer = null;
         let idleTimer = null;
@@ -463,19 +480,20 @@
             lastTwo: false
         };
 
-        // 乾淨、溫暖、不帶「囉/啦/呢/嗎」尾音的台灣親子短句
+        // 溫暖、自然、無「囉/啦/呢/嗎」尾音的親子短句
         const PRAISE_PHRASES = [
-            "太厲害了！",
+            "真厲害！",
             "小手好靈巧！",
-            "找得真準！"
+            "太棒了，繼續加油！"
         ];
         let praiseIndex = 0;
 
         /**
-         * 檢查是否為香港粵語語音引擎 (徹底排除)
+         * 嚴格黑名單：排除任何香港/澳門粵語引擎
          */
         function isCantoneseVoice(v) {
-            const lang = (v.lang || '').toLowerCase();
+            if (!v) return false;
+            const lang = (v.lang || '').toLowerCase().replace('_', '-');
             const name = (v.name || '').toLowerCase();
             return (
                 lang.includes('hk') ||
@@ -483,71 +501,126 @@
                 lang.includes('yue') ||
                 name.includes('cantonese') ||
                 name.includes('hong kong') ||
+                name.includes('macau') ||
                 name.includes('sinji') ||
                 name.includes('善怡') ||
-                name.includes('粵語') ||
+                name.includes('粵') ||
                 name.includes('廣東')
             );
         }
 
         /**
-         * 嚴格鎖定台灣國語女聲 (zh-TW)，若無才退回普通話 (zh-CN)，絕不選粵語
+         * 嚴格白名單掃描台灣國語 (zh-TW) 與普通話 (zh-CN) 女聲
          */
-        function loadPreferredVoice() {
-            if (!('speechSynthesis' in window)) return;
-            const voices = window.speechSynthesis.getVoices();
-            if (!voices || voices.length === 0) return;
-
-            // 過濾掉所有粵語引擎與低沉男聲
-            const mandarinVoices = voices.filter(v => {
-                const lang = (v.lang || '').toLowerCase();
-                if (!lang.startsWith('zh')) return false;
-                if (isCantoneseVoice(v)) return false;
-                return true;
-            });
-
-            if (mandarinVoices.length === 0) {
-                preferredVoice = null;
+        function scanMandarinVoices() {
+            if (!('speechSynthesis' in window)) {
+                updateVoiceDiagnosticUI();
                 return;
             }
 
-            let bestVoice = null;
-            let bestScore = -9999;
+            const voices = window.speechSynthesis.getVoices() || [];
+            selectedTwVoice = null;
+            selectedCnVoice = null;
 
-            mandarinVoices.forEach(v => {
-                const lang = (v.lang || '').toLowerCase();
+            let bestTwScore = -9999;
+            let bestCnScore = -9999;
+
+            voices.forEach(v => {
+                if (isCantoneseVoice(v)) return; // 徹底封鎖粵語
+
+                const lang = (v.lang || '').toLowerCase().replace('_', '-');
                 const name = (v.name || '').toLowerCase();
-                let score = 0;
 
-                // 1. 台灣國語 (zh-TW) 擁有最高優先權
-                if (lang === 'zh-tw' || lang === 'zh_tw') score += 500;
-                else if (lang.includes('tw') || lang.includes('hant')) score += 300;
-                else if (lang === 'zh-cn' || lang === 'zh_cn') score += 100;
+                // 排除明確男聲
+                if (/male|男|zhiwei|哲偉|yunxi|yunjian|yunyang|kangkang|danny/.test(name)) return;
 
-                // 2. 指定台灣自然女聲加分
-                if (/meijia|美佳/.test(name)) score += 200;                          // Apple iOS/iPadOS 台灣女聲
-                if (/hsiaochen|曉臻|yating|雅婷|hanhan|涵涵/.test(name)) score += 190; // Microsoft 台灣自然女聲
-                if (/google 國語|google.*taiwan|google.*zh-tw/.test(name)) score += 180; // Chrome/Android 台灣女聲
-                if (/xiaoxiao|曉曉|xiaoyi|曉伊/.test(name)) score += 90;             // 普通話自然女聲備援
-                if (/tingting|ting-ting|婷婷/.test(name)) score += 70;              // Apple 普通話女聲備援
-                if (/natural|neural|enhanced|premium|online/.test(name)) score += 60;
-                if (/female|女/.test(name)) score += 30;
+                // A. 嚴格台灣國語白名單 (zh-tw / tw / taiwan / meijia / hsiaochen / yating)
+                const isTw = (
+                    lang === 'zh-tw' ||
+                    lang.startsWith('zh-tw-') ||
+                    lang.includes('hant-tw') ||
+                    /meijia|美佳|hsiaochen|曉臻|yating|雅婷|hanhan|涵涵|taiwan|臺灣|台灣/.test(name)
+                );
 
-                // 3. 避開男聲
-                if (/male|男|zhiwei|哲偉|yunxi|yunjian|yunyang/.test(name)) score -= 300;
+                if (isTw) {
+                    let score = 100;
+                    if (/meijia|美佳/.test(name)) score += 150;
+                    if (/hsiaochen|曉臻|yating|雅婷|hanhan|涵涵/.test(name)) score += 140;
+                    if (/google/.test(name)) score += 130;
+                    if (/natural|neural|enhanced|premium|online/.test(name)) score += 60;
+                    if (/female|女/.test(name)) score += 30;
+                    if (score > bestTwScore) {
+                        bestTwScore = score;
+                        selectedTwVoice = v;
+                    }
+                }
 
-                if (score > bestScore) {
-                    bestScore = score;
-                    bestVoice = v;
+                // B. 普通話白名單 (zh-cn / zh-sg / ting-ting / xiaoxiao)
+                const isCn = (
+                    lang === 'zh-cn' ||
+                    lang.startsWith('zh-cn-') ||
+                    lang === 'zh-sg' ||
+                    /ting-ting|tingting|婷婷|xiaoxiao|曉曉|xiaoyi|曉伊|yaoyao|huihui|putonghua|普通话|普通話|china|mainland/.test(name)
+                );
+
+                if (isCn) {
+                    let score = 100;
+                    if (/xiaoxiao|曉曉|xiaoyi|曉伊/.test(name)) score += 150;
+                    if (/ting-ting|tingting|婷婷/.test(name)) score += 140;
+                    if (/google/.test(name)) score += 130;
+                    if (/natural|neural|enhanced|premium|online/.test(name)) score += 60;
+                    if (/female|女/.test(name)) score += 30;
+                    if (score > bestCnScore) {
+                        bestCnScore = score;
+                        selectedCnVoice = v;
+                    }
                 }
             });
 
-            preferredVoice = bestVoice;
+            updateVoiceDiagnosticUI();
+        }
+
+        function updateVoiceDiagnosticUI() {
+            const badge = document.getElementById('voice-status-badge');
+            const tip = document.getElementById('voice-helper-tip');
+            if (!badge || !tip) return;
+
+            if (voiceProfile === 'sfx') {
+                badge.textContent = '目前：純音效＋音樂';
+                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-100 text-teal-900 truncate max-w-[68%]';
+                tip.textContent = '已關閉人聲語音，保留清脆木琴音效與音樂盒旋律';
+                return;
+            }
+
+            if (voiceProfile === 'tw') {
+                if (selectedTwVoice) {
+                    badge.textContent = `目前：${selectedTwVoice.name}`;
+                    badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 truncate max-w-[68%]';
+                    tip.textContent = '已鎖定台灣國語女聲，可點右側試聽確認';
+                } else {
+                    badge.textContent = '目前：台灣國語 (zh-TW)';
+                    badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 truncate max-w-[68%]';
+                    tip.textContent = '若試聽仍為粵語，請點中間「普通話」或「純音效」';
+                }
+            } else if (voiceProfile === 'cn') {
+                if (selectedCnVoice) {
+                    badge.textContent = `目前：${selectedCnVoice.name}`;
+                    badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 truncate max-w-[68%]';
+                    tip.textContent = '已切換普通話女聲（避開系統粵語預設）';
+                } else {
+                    badge.textContent = '目前：普通話 (zh-CN)';
+                    badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 truncate max-w-[68%]';
+                    tip.textContent = '已強制指定 zh-CN，可點右側試聽確認';
+                }
+            }
         }
 
         if ('speechSynthesis' in window) {
-            loadPreferredVoice();
-            window.speechSynthesis.onvoiceschanged = loadPreferredVoice;
+            scanMandarinVoices();
+            window.speechSynthesis.onvoiceschanged = scanMandarinVoices;
+            // 部分 iOS Safari 需延遲再次讀取語音列表
+            setTimeout(scanMandarinVoices, 400);
+            setTimeout(scanMandarinVoices, 1200);
         }
 
         function ensureAudio() {
@@ -579,10 +652,10 @@
         }
 
         /**
-         * 台灣國語自然呼吸斷句朗讀
+         * 朗讀函數：絕不綁定任何粵語 voice 物件，依設定嚴格輸出 zh-TW 或 zh-CN
          */
-        function speakZh(text, interrupt = true) {
-            if (!voiceEnabled) return;
+        function speakZh(text, interrupt = true, forceSpeak = false) {
+            if (voiceProfile === 'sfx' && !forceSpeak) return;
             if (!('speechSynthesis' in window)) return;
 
             try {
@@ -593,7 +666,9 @@
                 if (interrupt) {
                     window.speechSynthesis.cancel();
                 }
-                if (!preferredVoice) loadPreferredVoice();
+                if (!selectedTwVoice && !selectedCnVoice) {
+                    scanMandarinVoices();
+                }
 
                 const segments = text
                     .split(/(?<=[，！。？])/)
@@ -604,30 +679,35 @@
 
                 duckBgmVolume(true);
 
+                const activeMode = (voiceProfile === 'sfx') ? 'tw' : voiceProfile;
+
                 const speakSegmentAt = (idx) => {
-                    if (!voiceEnabled || idx >= segments.length) {
+                    if ((voiceProfile === 'sfx' && !forceSpeak) || idx >= segments.length) {
                         duckBgmVolume(false);
                         return;
                     }
 
                     const utter = new SpeechSynthesisUtterance(segments[idx]);
-                    // 永遠強制設定 zh-TW，若找到非粵語的台灣/普通話引擎則套用
-                    utter.lang = 'zh-TW';
-                    if (preferredVoice && !isCantoneseVoice(preferredVoice)) {
-                        utter.voice = preferredVoice;
-                        // 僅在確定不是粵語時保留該語音的 lang (如 zh-TW 或 zh-CN)
-                        if (preferredVoice.lang && !preferredVoice.lang.toLowerCase().includes('hk')) {
-                            utter.lang = preferredVoice.lang;
+
+                    if (activeMode === 'cn') {
+                        utter.lang = 'zh-CN';
+                        if (selectedCnVoice && !isCantoneseVoice(selectedCnVoice)) {
+                            utter.voice = selectedCnVoice;
+                        }
+                    } else {
+                        utter.lang = 'zh-TW';
+                        if (selectedTwVoice && !isCantoneseVoice(selectedTwVoice)) {
+                            utter.voice = selectedTwVoice;
                         }
                     }
 
-                    utter.rate = 0.95;
-                    utter.pitch = 1.03;
+                    utter.rate = 0.96;
+                    utter.pitch = 1.02;
                     utter.volume = 1.0;
 
                     utter.onend = () => {
                         if (idx + 1 < segments.length) {
-                            speechQueueTimer = setTimeout(() => speakSegmentAt(idx + 1), 165);
+                            speechQueueTimer = setTimeout(() => speakSegmentAt(idx + 1), 160);
                         } else {
                             duckBgmVolume(false);
                         }
@@ -647,19 +727,19 @@
 
         function resetIdleTimer() {
             if (idleTimer) clearTimeout(idleTimer);
-            if (!gameStarted || isCompleted || !voiceEnabled) return;
+            if (!gameStarted || isCompleted || voiceProfile === 'sfx') return;
 
             idleTimer = setTimeout(() => {
-                if (gameStarted && !isCompleted && voiceEnabled && !draggingPiece && !isSpeakingNow) {
+                if (gameStarted && !isCompleted && voiceProfile !== 'sfx' && !draggingPiece && !isSpeakingNow) {
                     const idlePrompts = [
-                        "慢慢找沒關係，看看旁邊的顏色。",
+                        "慢慢找沒關係，看看哪一片跟邊框顏色一樣。",
                         "可以先找找看四個角落的拼圖，加油！",
                         "按住上面的看原圖按鈕，可以偷看完整圖案。"
                     ];
                     const msg = idlePrompts[Math.floor(Math.random() * idlePrompts.length)];
                     speakZh(msg, false);
                 }
-            }, 20000);
+            }, 18000);
         }
 
         // ==========================================
@@ -911,7 +991,7 @@
             } catch (e) {}
         }
 
-        // 統一處理拼對一片時的「台灣國語語音 + 階段旋律」回饋
+        // 統一處理拼對一片時的「語音 + 階段旋律」回饋
         function triggerSnapFeedback(lockedCount, total) {
             if (lockedCount >= total) return;
 
@@ -921,7 +1001,7 @@
             if (ratio >= 0.75 && !milestonesSpoken.q75) {
                 milestonesSpoken.q75 = true;
                 playMilestoneFanfare(3);
-                speakZh("快完成了，只剩最後幾片，加油！", true);
+                speakZh("快要拼完了，再加油一下！", true);
                 return;
             }
 
@@ -937,7 +1017,7 @@
             if (ratio >= 0.25 && !milestonesSpoken.q25) {
                 milestonesSpoken.q25 = true;
                 playMilestoneFanfare(1);
-                speakZh("已經完成四分之一，繼續加油！", true);
+                speakZh("已經完成四分之一了，好棒！", true);
                 return;
             }
 
@@ -953,7 +1033,7 @@
             // 5. 只剩最後兩片
             if (total - lockedCount === 2 && !milestonesSpoken.lastTwo) {
                 milestonesSpoken.lastTwo = true;
-                speakZh("只剩最後兩片，加油！", true);
+                speakZh("只剩最後兩片了！", true);
                 return;
             }
 
@@ -966,7 +1046,7 @@
         }
 
         // ==========================================
-        // 3. 歡迎首頁控制邏輯 (含試聽聲音與雙模式切換)
+        // 3. 歡迎首頁控制邏輯 (台灣國語 / 普通話 / 純音效 + 試聽聲音)
         // ==========================================
         function renderWelcomeThumbnails() {
             [0, 1, 2].forEach(idx => {
@@ -1017,40 +1097,46 @@
                 }
             });
 
-            const voiceOnBtn = document.getElementById('start-voice-on');
-            const voiceOffBtn = document.getElementById('start-voice-off');
-            if (voiceOnBtn && voiceOffBtn) {
-                if (voiceEnabled) {
-                    voiceOnBtn.className = "btn-candy flex-1 py-1.5 px-2 rounded-xl bg-sky-500 text-white font-black text-xs flex items-center justify-center gap-1 ring-2 ring-sky-300";
-                    voiceOffBtn.className = "btn-candy flex-1 py-1.5 px-2 rounded-xl bg-white text-slate-700 border border-slate-200 font-black text-xs flex items-center justify-center gap-1";
-                } else {
-                    voiceOnBtn.className = "btn-candy flex-1 py-1.5 px-2 rounded-xl bg-white text-slate-700 border border-slate-200 font-black text-xs flex items-center justify-center gap-1";
-                    voiceOffBtn.className = "btn-candy flex-1 py-1.5 px-2 rounded-xl bg-teal-500 text-white font-black text-xs flex items-center justify-center gap-1 ring-2 ring-teal-300";
-                }
+            const twBtn = document.getElementById('btn-voice-tw');
+            const cnBtn = document.getElementById('btn-voice-cn');
+            const sfxBtn = document.getElementById('btn-voice-sfx');
+            if (twBtn && cnBtn && sfxBtn) {
+                twBtn.className = voiceProfile === 'tw'
+                    ? "btn-candy py-1.5 px-1.5 rounded-xl bg-sky-500 text-white font-black text-xs flex items-center justify-center gap-1 ring-2 ring-sky-300"
+                    : "btn-candy py-1.5 px-1.5 rounded-xl bg-white text-slate-700 border border-slate-200 font-black text-xs flex items-center justify-center gap-1";
+
+                cnBtn.className = voiceProfile === 'cn'
+                    ? "btn-candy py-1.5 px-1.5 rounded-xl bg-indigo-500 text-white font-black text-xs flex items-center justify-center gap-1 ring-2 ring-indigo-300"
+                    : "btn-candy py-1.5 px-1.5 rounded-xl bg-white text-slate-700 border border-slate-200 font-black text-xs flex items-center justify-center gap-1";
+
+                sfxBtn.className = voiceProfile === 'sfx'
+                    ? "btn-candy py-1.5 px-1.5 rounded-xl bg-teal-500 text-white font-black text-xs flex items-center justify-center gap-1 ring-2 ring-teal-300"
+                    : "btn-candy py-1.5 px-1.5 rounded-xl bg-white text-slate-700 border border-slate-200 font-black text-xs flex items-center justify-center gap-1";
             }
+
+            updateVoiceDiagnosticUI();
         }
 
-        function setStartVoiceMode(mode) {
-            voiceEnabled = (mode === 'voice');
+        function setVoiceProfile(profile) {
+            voiceProfile = profile;
             updateWelcomeSelectionUI();
             syncTopBarSoundUI();
             ensureAudio();
-            if (voiceEnabled) {
-                testVoiceSample();
-            } else {
+            scanMandarinVoices();
+
+            if (profile === 'sfx') {
                 if ('speechSynthesis' in window) window.speechSynthesis.cancel();
                 playSnapSound();
+            } else {
+                testVoiceSample();
             }
         }
 
         function testVoiceSample() {
             ensureAudio();
-            loadPreferredVoice();
+            scanMandarinVoices();
             playPickupSound();
-            const prev = voiceEnabled;
-            voiceEnabled = true;
-            speakZh("準備好了，我們一起拼圖吧！", true);
-            voiceEnabled = prev;
+            speakZh("準備好了，我們一起拼圖吧！", true, true);
         }
 
         function selectStartTheme(idx) {
@@ -1098,7 +1184,7 @@
             reader.readAsDataURL(file);
         }
 
-        // 點擊「▶️ 開始玩！」按鈕：核心使用者手勢，立即啟動專屬音樂與台灣國語歡迎語音！
+        // 點擊「▶️ 開始玩！」按鈕：核心使用者手勢，立即啟動專屬音樂與國語歡迎語音！
         function startGameFromWelcome() {
             gameStarted = true;
             document.getElementById('welcome-screen').classList.add('hidden');
@@ -1114,7 +1200,7 @@
                 startBgm(true);
             }
 
-            loadPreferredVoice();
+            scanMandarinVoices();
             playMilestoneFanfare(1);
             speakZh("準備好了，我們一起拼圖吧！", true);
         }
@@ -2386,7 +2472,7 @@
                 if (idleTimer) clearTimeout(idleTimer);
                 playVictoryFanfare();
                 spawnVictoryConfetti();
-                speakZh("全部拼完了，你是最棒的小寶貝！", true);
+                speakZh("全部拼完了，你真是拼圖小天才！", true);
                 setTimeout(() => {
                     document.getElementById('victory-modal').classList.remove('hidden');
                 }, 550);
@@ -2418,16 +2504,39 @@
             const label = document.getElementById('sound-label');
             if (!btn || !icon || !label) return;
 
-            if (voiceEnabled) {
-                btn.classList.remove('bg-teal-500');
-                btn.classList.add('bg-sky-500');
+            if (voiceProfile === 'tw') {
+                btn.className = 'btn-candy px-2.5 py-1.5 rounded-xl bg-sky-500 text-white font-extrabold text-xs flex items-center gap-1';
+                icon.textContent = '🇹🇼';
+                label.textContent = '台灣國語';
+            } else if (voiceProfile === 'cn') {
+                btn.className = 'btn-candy px-2.5 py-1.5 rounded-xl bg-indigo-500 text-white font-extrabold text-xs flex items-center gap-1';
                 icon.textContent = '🗣️';
-                label.textContent = '語音＋音效';
+                label.textContent = '普通話';
             } else {
-                btn.classList.remove('bg-sky-500');
-                btn.classList.add('bg-teal-500');
+                btn.className = 'btn-candy px-2.5 py-1.5 rounded-xl bg-teal-500 text-white font-extrabold text-xs flex items-center gap-1';
                 icon.textContent = '🔔';
                 label.textContent = '純音效';
+            }
+        }
+
+        function cycleVoiceProfileTopBar() {
+            const order = ['tw', 'cn', 'sfx'];
+            const next = order[(order.indexOf(voiceProfile) + 1) % order.length];
+            voiceProfile = next;
+            syncTopBarSoundUI();
+            updateWelcomeSelectionUI();
+            scanMandarinVoices();
+
+            if (next === 'sfx') {
+                playSnapSound();
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                duckBgmVolume(false);
+                if (idleTimer) clearTimeout(idleTimer);
+            } else {
+                playPickupSound();
+                const label = next === 'tw' ? "切換成台灣國語，我們一起玩吧！" : "切換成普通話，我們一起玩吧！";
+                speakZh(label, true);
+                resetIdleTimer();
             }
         }
 
@@ -2470,26 +2579,6 @@
         function stopPeek(e) {
             if (e && e.cancelable) e.preventDefault();
             document.getElementById('peek-card').classList.add('hidden');
-        }
-
-        function toggleSound() {
-            voiceEnabled = !voiceEnabled;
-            syncTopBarSoundUI();
-            updateWelcomeSelectionUI();
-
-            if (voiceEnabled) {
-                loadPreferredVoice();
-                playPickupSound();
-                speakZh("語音打開了，我們一起玩吧！", true);
-                resetIdleTimer();
-            } else {
-                playSnapSound();
-                if ('speechSynthesis' in window) {
-                    window.speechSynthesis.cancel();
-                }
-                duckBgmVolume(false);
-                if (idleTimer) clearTimeout(idleTimer);
-            }
         }
 
         function toggleMusic() {
@@ -2557,7 +2646,7 @@
         }
 
         window.onload = function () {
-            loadPreferredVoice();
+            scanMandarinVoices();
             renderWelcomeThumbnails();
             updateWelcomeSelectionUI();
             initPuzzle();
