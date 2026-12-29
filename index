@@ -1,0 +1,2200 @@
+```html
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <!-- iPad / iPhone 加入主畫面全螢幕 Web App 設定 -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="海洋派對拼圖">
+    <title>海洋派對快樂拼圖 - 幼兒語音益智遊戲</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* 全域防捲動、防下拉重整、防誤觸縮放，確保 3 歲幼童在 iPad/手機拖曳順暢 */
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            overscroll-behavior: none;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: none;
+            font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
+            background-color: #E0F2FE;
+            background-image: radial-gradient(#BAE6FD 2px, transparent 2px);
+            background-size: 26px 26px;
+        }
+
+        /* 頂部工具列：單行不折行，小螢幕支援順暢橫向滑動 */
+        #top-header {
+            height: 58px;
+            min-height: 58px;
+            max-height: 58px;
+            padding-left: max(10px, env(safe-area-inset-left));
+            padding-right: max(10px, env(safe-area-inset-right));
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            touch-action: pan-x;
+            transition: height 0.25s ease, min-height 0.25s ease, max-height 0.25s ease;
+        }
+        #top-header::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* 沉浸式全螢幕模式下精簡工具列高度，最大化拼圖空間 */
+        body.immersive-mode #top-header {
+            height: 46px;
+            min-height: 46px;
+            max-height: 46px;
+        }
+        body.immersive-mode .hide-in-immersive {
+            display: none !important;
+        }
+
+        @media (max-height: 450px) {
+            #top-header {
+                height: 46px;
+                min-height: 46px;
+                max-height: 46px;
+            }
+        }
+
+        /* 3D 糖果按鈕 */
+        .btn-candy {
+            white-space: nowrap;
+            flex-shrink: 0;
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+            box-shadow: 0 3px 0 rgba(0, 0, 0, 0.14), 0 4px 8px rgba(0, 0, 0, 0.08);
+        }
+        .btn-candy:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.14);
+        }
+
+        /* 遊戲主畫布容器 */
+        #game-container {
+            position: relative;
+            flex: 1 1 auto;
+            width: 100%;
+            min-height: 0;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        canvas#puzzle-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        /* 動畫效果 */
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            75% { transform: scale(1.06); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px) rotate(-2deg); }
+            50% { transform: translateY(-7px) rotate(3deg); }
+        }
+        .animate-float {
+            animation: floatSlow 2.6s ease-in-out infinite;
+        }
+
+        @keyframes slideDownFade {
+            0% { opacity: 0; transform: translate(-50%, -12px); }
+            100% { opacity: 1; transform: translate(-50%, 0); }
+        }
+        .animate-toast {
+            animation: slideDownFade 0.3s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="flex flex-col w-full h-full">
+
+    <!-- 頂部單行控制列 -->
+    <header id="top-header" class="bg-white/95 backdrop-blur-md border-b-2 border-sky-200 flex items-center justify-between gap-2 shadow-sm z-20 shrink-0">
+        
+        <!-- 左側群組：品牌小圖示 + 主題切換 + 上傳照片 -->
+        <div class="flex items-center gap-1.5 shrink-0">
+            <div class="hide-in-immersive w-9 h-9 rounded-xl bg-gradient-to-br from-pink-400 to-rose-400 flex items-center justify-center text-xl text-white shadow-inner shrink-0">
+                🦈
+            </div>
+
+            <div class="flex items-center gap-1 bg-sky-100/90 p-1 rounded-xl border border-sky-200 shrink-0">
+                <button onclick="selectTheme(0)" id="theme-btn-0" class="theme-btn btn-candy px-2.5 py-1 rounded-lg bg-amber-300 text-amber-950 font-extrabold text-xs sm:text-sm flex items-center gap-1 ring-2 ring-amber-400">
+                    <span>🎈</span><span>鯊魚派對</span>
+                </button>
+                <button onclick="selectTheme(1)" id="theme-btn-1" class="theme-btn btn-candy px-2.5 py-1 rounded-lg bg-white text-sky-800 font-extrabold text-xs sm:text-sm flex items-center gap-1">
+                    <span>🏰</span><span>彩虹城堡</span>
+                </button>
+                <button onclick="selectTheme(2)" id="theme-btn-2" class="theme-btn btn-candy px-2.5 py-1 rounded-lg bg-white text-sky-800 font-extrabold text-xs sm:text-sm flex items-center gap-1">
+                    <span>🐙</span><span>章魚音樂</span>
+                </button>
+                <label class="btn-candy cursor-pointer px-2.5 py-1 rounded-lg bg-emerald-400 text-white font-extrabold text-xs sm:text-sm flex items-center gap-1 hover:bg-emerald-500" title="上傳自己的照片">
+                    <span>📷</span><span>選照片</span>
+                    <input type="file" id="image-upload" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
+                </label>
+            </div>
+        </div>
+
+        <!-- 右側群組：片數 (20/24/30) + 提示難易度 + 看原圖 + 語音開關 + 重玩 + 全螢幕 -->
+        <div class="flex items-center gap-1.5 shrink-0">
+            <!-- 片數選擇 -->
+            <div class="flex items-center bg-pink-100 p-1 rounded-xl border border-pink-200 gap-1 shrink-0">
+                <button onclick="setDifficulty(4, 5)" id="diff-20" class="diff-btn btn-candy px-2 py-1 rounded-lg bg-pink-500 text-white font-black text-xs">
+                    20片
+                </button>
+                <button onclick="setDifficulty(4, 6)" id="diff-24" class="diff-btn btn-candy px-2 py-1 rounded-lg bg-white text-pink-700 font-black text-xs">
+                    24片
+                </button>
+                <button onclick="setDifficulty(5, 6)" id="diff-30" class="diff-btn btn-candy px-2 py-1 rounded-lg bg-white text-pink-700 font-black text-xs">
+                    30片
+                </button>
+            </div>
+
+            <!-- 4段提示難易度循環按鈕 -->
+            <button onclick="cycleHintLevel()" id="hint-btn" class="btn-candy px-2.5 py-1.5 rounded-xl bg-violet-500 text-white font-extrabold text-xs flex items-center gap-1" title="切換提示難易度">
+                <span>🖼️</span><span id="hint-label">邊框線索</span>
+            </button>
+
+            <!-- 按住看原圖按鈕 (支援觸控與滑鼠) -->
+            <button id="peek-btn"
+                onmousedown="startPeek(event)"
+                onmouseup="stopPeek(event)"
+                onmouseleave="stopPeek(event)"
+                ontouchstart="startPeek(event)"
+                ontouchend="stopPeek(event)"
+                ontouchcancel="stopPeek(event)"
+                class="btn-candy px-2.5 py-1.5 rounded-xl bg-teal-400 text-white font-extrabold text-xs flex items-center gap-1" title="按住偷看完整原圖">
+                <span>👀</span><span>看原圖</span>
+            </button>
+
+            <!-- 語音與音效開關 -->
+            <button onclick="toggleSound()" id="sound-btn" class="btn-candy px-2.5 py-1.5 rounded-xl bg-sky-400 text-white font-extrabold text-xs flex items-center gap-1" title="語音與音效開關">
+                <span id="sound-icon">🔊</span><span id="sound-label">語音開</span>
+            </button>
+
+            <!-- 背景音樂開關 -->
+            <button onclick="toggleMusic()" id="music-btn" class="btn-candy px-2.5 py-1.5 rounded-xl bg-pink-400 text-white font-extrabold text-xs flex items-center gap-1" title="背景音樂開關">
+                <span id="music-icon">🎵</span><span id="music-label">音樂開</span>
+            </button>
+
+            <!-- 重新打亂 -->
+            <button onclick="manualResetPuzzle()" class="btn-candy w-8 h-8 rounded-xl bg-orange-400 text-white font-extrabold text-sm flex items-center justify-center" title="重新打亂">
+                🔄
+            </button>
+
+            <!-- 全螢幕切換按鈕 -->
+            <button onclick="toggleFullscreen()" id="fullscreen-btn" class="btn-candy px-2.5 py-1.5 rounded-xl bg-indigo-500 text-white font-extrabold text-xs flex items-center gap-1" title="切換全螢幕模式">
+                <span id="fullscreen-icon">⛶</span><span id="fullscreen-label">全螢幕</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 遊戲主畫布區 -->
+    <main id="game-container">
+        <canvas id="puzzle-canvas"></canvas>
+
+        <!-- 左上角極簡進度星星小貼紙 (絕無遮擋拼圖框的文字氣泡) -->
+        <div class="absolute top-2.5 left-2.5 pointer-events-none z-10">
+            <div class="bg-white/95 backdrop-blur-sm px-3 py-1 rounded-full border-2 border-amber-300 shadow flex items-center gap-1.5">
+                <span class="text-base">⭐</span>
+                <span id="progress-text" class="text-sm font-black text-amber-600">0 / 20</span>
+            </div>
+        </div>
+
+        <!-- iPad / iOS 沉浸模式提示氣泡 (僅點擊全螢幕按鈕時短暫顯示) -->
+        <div id="ios-fullscreen-toast" class="hidden absolute top-3 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white px-4 py-2.5 rounded-2xl shadow-xl border border-sky-300/40 z-30 max-w-[90vw] text-center animate-toast">
+            <div class="text-xs sm:text-sm font-bold leading-relaxed">
+                ✨ 已進入沉浸大畫面！<br>
+                <span class="text-amber-300">iPad 小秘訣：</span>點右上角「分享 ⬆️」→「加入主畫面」，即可享受完全無網址列的真全螢幕！
+            </div>
+        </div>
+
+        <!-- 按住「看原圖」時顯示的盒蓋參考小卡 -->
+        <div id="peek-card" class="hidden absolute top-14 left-2.5 bg-white p-2 rounded-2xl border-4 border-teal-300 shadow-2xl z-20 pointer-events-none">
+            <div class="text-center text-[11px] font-black text-teal-700 mb-1">🖼️ 完整原圖參考</div>
+            <canvas id="peek-canvas" width="180" height="153" class="rounded-xl border border-sky-100 block"></canvas>
+        </div>
+
+        <!-- 全部完成慶祝彈窗 -->
+        <div id="victory-modal" class="hidden absolute inset-0 bg-sky-950/45 backdrop-blur-sm flex items-center justify-center z-30 p-4">
+            <div class="animate-pop bg-gradient-to-b from-amber-50 to-white border-8 border-amber-300 rounded-[2rem] p-6 max-w-sm w-full text-center shadow-2xl">
+                <div class="text-7xl mb-2 animate-float">🏆</div>
+                <h2 class="text-2xl sm:text-3xl font-black text-pink-500 mb-1">太棒了！拼圖完成！</h2>
+                <p class="text-base sm:text-lg font-bold text-sky-700 mb-5">妳真是拼圖小天才，給自己拍拍手！</p>
+                
+                <div class="flex gap-2.5 justify-center">
+                    <button onclick="nextThemeAndPlay()" class="btn-candy flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-pink-400 to-rose-500 text-white font-black text-base shadow-md flex items-center justify-center gap-1.5">
+                        <span>🎨</span><span>換下一張</span>
+                    </button>
+                    <button onclick="manualResetPuzzle()" class="btn-candy flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-amber-950 font-black text-base shadow-md flex items-center justify-center gap-1.5">
+                        <span>🔄</span><span>再玩一次</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * 海洋派對快樂拼圖 (純淨無遮擋視野 + 繁體中文語音 + 中段三連音小號角旋律版)
+         */
+
+        // ==========================================
+        // 1. 全域狀態與畫布初始化
+        // ==========================================
+        const canvas = document.getElementById('puzzle-canvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('game-container');
+        const headerEl = document.getElementById('top-header');
+
+        let viewWidth = 768;
+        let viewHeight = 960;
+        let dpr = 1;
+
+        let rows = 4;
+        let cols = 5; // 預設 20 片 (4x5)
+        let currentTheme = 0; // 0: 鯊魚派對, 1: 彩虹城堡, 2: 章魚音樂, 3: 自訂圖片
+        let customImage = null;
+
+        // 4段提示難易度：預設為 0 (邊框線索)
+        const HINT_MODES = [
+            { id: 'bezel', label: '邊框線索', icon: '🖼️', color: 'bg-violet-500 text-white' },
+            { id: 'outer', label: '外圈提示', icon: '🔲', color: 'bg-indigo-500 text-white' },
+            { id: 'faint', label: '淡影提示', icon: '💡', color: 'bg-amber-400 text-amber-950' },
+            { id: 'none',  label: '無提示',   icon: '🏆', color: 'bg-slate-500 text-white' }
+        ];
+        let hintLevel = 0;
+        let soundEnabled = true;
+        let musicEnabled = true;
+        let isImmersive = false;
+        let toastTimeout = null;
+
+        // 離屏高解析度插畫畫布 (中央拼圖區 1000x850 + 四周天空藍外框延伸 80x68)
+        const ART_PAD_X = 80;
+        const ART_PAD_Y = 68;
+        const sourceCanvas = document.createElement('canvas');
+        sourceCanvas.width = 1000;
+        sourceCanvas.height = 850;
+        const sCtx = sourceCanvas.getContext('2d');
+
+        const fullArtCanvas = document.createElement('canvas');
+        fullArtCanvas.width = 1000 + ART_PAD_X * 2;
+        fullArtCanvas.height = 850 + ART_PAD_Y * 2;
+        const fullCtx = fullArtCanvas.getContext('2d');
+
+        // 拼圖底板幾何參數
+        let board = {
+            x: 40,
+            y: 50,
+            width: 500,
+            height: 425,
+            pieceW: 100,
+            pieceH: 106.25,
+            bezelX: 40,
+            bezelY: 34
+        };
+
+        let pieces = [];
+        let draggingPiece = null;
+        let dragOffsetX = 0;
+        let dragOffsetY = 0;
+        let particles = [];
+        let isCompleted = false;
+
+        // ==========================================
+        // 2. 繁體中文語音互動 (zh-TW) + 多段式旋律音效引擎
+        // ==========================================
+        let audioCtx = null;
+        let preferredVoice = null;
+        let audioUnlocked = false;
+        let hasPlayedWelcome = false;
+        let idleTimer = null;
+
+        let milestonesSpoken = {
+            first: false,
+            q25: false,
+            q50: false,
+            q75: false,
+            lastTwo: false
+        };
+
+        const PRAISE_PHRASES = [
+            "哇，真厲害！",
+            "對了對了，就是這裡！",
+            "小手好靈巧喔！",
+            "好棒喔，繼續加油！",
+            "眼力真好，一下子就找到了！"
+        ];
+        let praiseIndex = 0;
+
+        function loadPreferredVoice() {
+            if (!('speechSynthesis' in window)) return;
+            const voices = window.speechSynthesis.getVoices();
+            if (!voices || voices.length === 0) return;
+
+            preferredVoice =
+                voices.find(v => v.lang === 'zh-TW' && /meijia|美佳|google|female|女/i.test(v.name)) ||
+                voices.find(v => v.lang === 'zh-TW') ||
+                voices.find(v => v.lang.toLowerCase().startsWith('zh-hant')) ||
+                voices.find(v => v.lang.toLowerCase().startsWith('zh'));
+        }
+
+        if ('speechSynthesis' in window) {
+            loadPreferredVoice();
+            window.speechSynthesis.onvoiceschanged = loadPreferredVoice;
+        }
+
+        function ensureAudio() {
+            if (!soundEnabled && !musicEnabled) return null;
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            return audioCtx;
+        }
+
+        // ==========================================
+        // 2B. 不同拼圖專屬背景音樂引擎 (Web Audio API 木琴/音樂盒)
+        // ==========================================
+        const BGM_TRACKS = {
+            // 0: 鯊魚派對 - 輕快活潑 C 大調海洋圓舞曲 (Marimba)
+            0: {
+                tempo: 138,
+                wave: 'triangle',
+                bassWave: 'sine',
+                vol: 0.055,
+                notes: [
+                    [523.25, 1], [659.25, 1], [783.99, 1], [659.25, 1], [523.25, 1], [659.25, 1],
+                    [587.33, 1], [698.46, 1], [880.00, 1], [783.99, 2], [0, 1],
+                    [659.25, 1], [783.99, 1], [1046.50, 1], [880.00, 1], [783.99, 1], [659.25, 1],
+                    [587.33, 1], [659.25, 1], [587.33, 1], [523.25, 2], [0, 1]
+                ],
+                bass: [
+                    [261.63, 3], [196.00, 3], [293.66, 3], [196.00, 3],
+                    [261.63, 3], [220.00, 3], [196.00, 3], [261.63, 3]
+                ]
+            },
+            // 1: 彩虹城堡 - 夢幻溫柔 F 大調童話音樂盒 (Music Box)
+            1: {
+                tempo: 104,
+                wave: 'sine',
+                bassWave: 'sine',
+                vol: 0.065,
+                notes: [
+                    [698.46, 1], [880.00, 1], [1046.50, 2], [880.00, 1], [783.99, 1],
+                    [698.46, 2], [587.33, 1], [698.46, 1], [783.99, 2],
+                    [880.00, 1], [1046.50, 1], [1174.66, 2], [1046.50, 1], [880.00, 1],
+                    [783.99, 1], [659.25, 1], [698.46, 3], [0, 1]
+                ],
+                bass: [
+                    [174.61, 3], [261.63, 3], [146.83, 3], [196.00, 3],
+                    [174.61, 3], [233.08, 3], [196.00, 2], [174.61, 4]
+                ]
+            },
+            // 2: 章魚音樂 - 俏皮跳躍 G 大調木琴小舞曲 (Staccato Xylophone)
+            2: {
+                tempo: 148,
+                wave: 'triangle',
+                bassWave: 'triangle',
+                vol: 0.052,
+                notes: [
+                    [783.99, 0.5], [0, 0.5], [987.77, 0.5], [0, 0.5], [1174.66, 1], [987.77, 1],
+                    [880.00, 0.5], [987.77, 0.5], [880.00, 0.5], [739.99, 0.5], [783.99, 2],
+                    [659.25, 0.5], [0, 0.5], [783.99, 0.5], [0, 0.5], [987.77, 1], [880.00, 1],
+                    [739.99, 1], [880.00, 1], [783.99, 2]
+                ],
+                bass: [
+                    [196.00, 2], [293.66, 2], [220.00, 2], [196.00, 2],
+                    [164.81, 2], [246.94, 2], [146.83, 2], [196.00, 2]
+                ]
+            },
+            // 3: 自訂照片 - 溫暖甜美 Bb 大調家庭小夜曲
+            3: {
+                tempo: 112,
+                wave: 'sine',
+                bassWave: 'sine',
+                vol: 0.06,
+                notes: [
+                    [466.16, 1], [587.33, 1], [698.46, 1.5], [783.99, 0.5], [698.46, 2],
+                    [622.25, 1], [587.33, 1], [523.25, 2],
+                    [587.33, 1], [698.46, 1], [932.33, 1.5], [783.99, 0.5], [698.46, 2],
+                    [587.33, 1], [523.25, 1], [466.16, 2]
+                ],
+                bass: [
+                    [233.08, 3], [174.61, 3], [155.56, 2], [174.61, 2],
+                    [233.08, 3], [196.00, 3], [174.61, 2], [233.08, 2]
+                ]
+            }
+        };
+
+        let bgmTimer = null;
+        let bgmMelIdx = 0;
+        let bgmBassIdx = 0;
+        let bgmNextMelTime = 0;
+        let bgmNextBassTime = 0;
+
+        function scheduleBgmTone(freq, startTime, duration, waveType, peakGain) {
+            if (!audioCtx || !musicEnabled || freq <= 0) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const filter = audioCtx.createBiquadFilter();
+                const gain = audioCtx.createGain();
+
+                osc.type = waveType;
+                osc.frequency.setValueAtTime(freq, startTime);
+
+                // 低通濾波器讓音色溫潤像木琴/音樂盒，不刺耳
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(1600, startTime);
+
+                gain.gain.setValueAtTime(0.0001, startTime);
+                gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, startTime + Math.max(0.08, duration * 0.88));
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start(startTime);
+                osc.stop(startTime + duration);
+            } catch (e) {}
+        }
+
+        function startBgm(resetSequence = true) {
+            stopBgm();
+            if (!musicEnabled) return;
+            const ac = ensureAudio();
+            if (!ac) return;
+
+            if (resetSequence) {
+                bgmMelIdx = 0;
+                bgmBassIdx = 0;
+            }
+            const now = ac.currentTime + 0.05;
+            bgmNextMelTime = now;
+            bgmNextBassTime = now;
+
+            bgmTimer = setInterval(() => {
+                if (!musicEnabled || !audioCtx || audioCtx.state !== 'running') return;
+                const track = BGM_TRACKS[currentTheme] || BGM_TRACKS[0];
+                const beatSec = 60 / track.tempo;
+                const horizon = audioCtx.currentTime + 0.25;
+
+                while (bgmNextMelTime < horizon) {
+                    const [freq, beats] = track.notes[bgmMelIdx % track.notes.length];
+                    const dur = beats * beatSec;
+                    scheduleBgmTone(freq, bgmNextMelTime, dur, track.wave, track.vol);
+                    bgmNextMelTime += dur;
+                    bgmMelIdx++;
+                }
+
+                while (bgmNextBassTime < horizon) {
+                    const [freq, beats] = track.bass[bgmBassIdx % track.bass.length];
+                    const dur = beats * beatSec;
+                    scheduleBgmTone(freq, bgmNextBassTime, dur, track.bassWave, track.vol * 0.55);
+                    bgmNextBassTime += dur;
+                    bgmBassIdx++;
+                }
+            }, 80);
+        }
+
+        function stopBgm() {
+            if (bgmTimer) {
+                clearInterval(bgmTimer);
+                bgmTimer = null;
+            }
+        }
+
+        function unlockAudioAndWelcome() {
+            ensureAudio();
+            if (musicEnabled && !bgmTimer) {
+                startBgm(false);
+            }
+            if (audioUnlocked) return;
+            audioUnlocked = true;
+            loadPreferredVoice();
+
+            if (!hasPlayedWelcome && soundEnabled) {
+                hasPlayedWelcome = true;
+                speakZh("歡迎來到海洋派對拼圖！我們一起把可愛的小鯊魚拼起來吧！", true);
+            }
+        }
+
+        // 純語音播報（無文字氣泡遮擋畫面）
+        function speakZh(text, interrupt = true) {
+            if (!soundEnabled) return;
+            if (!('speechSynthesis' in window)) return;
+
+            try {
+                if (interrupt) {
+                    window.speechSynthesis.cancel();
+                }
+                if (!preferredVoice) loadPreferredVoice();
+
+                const utter = new SpeechSynthesisUtterance(text);
+                utter.lang = 'zh-TW';
+                if (preferredVoice) utter.voice = preferredVoice;
+                utter.pitch = 1.22;
+                utter.rate = 0.96;
+                utter.volume = 1.0;
+
+                window.speechSynthesis.speak(utter);
+            } catch (e) {}
+        }
+
+        function resetIdleTimer() {
+            if (idleTimer) clearTimeout(idleTimer);
+            if (isCompleted || !soundEnabled) return;
+
+            idleTimer = setTimeout(() => {
+                if (!isCompleted && soundEnabled && !draggingPiece) {
+                    const idlePrompts = [
+                        "慢慢找沒關係喔，看看哪一片的顏色跟邊框一樣呢？",
+                        "可以先找找看四個角落的拼圖喔，加油！",
+                        "如果不知道拼哪裡，可以按住上面的看原圖小眼睛喔！"
+                    ];
+                    const msg = idlePrompts[Math.floor(Math.random() * idlePrompts.length)];
+                    speakZh(msg, false);
+                }
+            }, 18000);
+        }
+
+        // 抓取拼圖時的輕快氣泡音
+        function playPickupSound() {
+            if (!soundEnabled) return;
+            const ac = ensureAudio();
+            if (!ac) return;
+            try {
+                const osc = ac.createOscillator();
+                const gain = ac.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(360, ac.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(560, ac.currentTime + 0.08);
+                gain.gain.setValueAtTime(0.13, ac.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.09);
+                osc.connect(gain);
+                gain.connect(ac.destination);
+                osc.start();
+                osc.stop(ac.currentTime + 0.09);
+            } catch (e) {}
+        }
+
+        // 一般拼對一片：清脆木琴雙音叮咚 (D5 -> A5)
+        function playSnapSound() {
+            if (!soundEnabled) return;
+            const ac = ensureAudio();
+            if (!ac) return;
+            try {
+                const notes = [587.33, 880];
+                notes.forEach((freq, idx) => {
+                    const osc = ac.createOscillator();
+                    const gain = ac.createGain();
+                    osc.type = 'triangle';
+                    const start = ac.currentTime + idx * 0.065;
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.24, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.26);
+                    osc.connect(gain);
+                    gain.connect(ac.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.26);
+                });
+            } catch (e) {}
+        }
+
+        // 中段里程碑 (25%, 50%, 75%)：歡快「三連音上升小號角」旋律
+        function playMilestoneFanfare(stage = 1) {
+            if (!soundEnabled) return;
+            const ac = ensureAudio();
+            if (!ac) return;
+            try {
+                // 隨階段音高逐步上揚，聽覺成就感越來越強
+                const sets = {
+                    1: [523.25, 659.25, 783.99, 1046.50], // 25%: C5 E5 G5 C6
+                    2: [587.33, 739.99, 880.00, 1174.66], // 50%: D5 F#5 A5 D6
+                    3: [659.25, 830.61, 987.77, 1318.51]  // 75%: E5 G#5 B5 E6
+                };
+                const notes = sets[stage] || sets[1];
+                notes.forEach((freq, idx) => {
+                    const osc = ac.createOscillator();
+                    const gain = ac.createGain();
+                    osc.type = idx === notes.length - 1 ? 'triangle' : 'sine';
+                    const start = ac.currentTime + idx * 0.085;
+                    const dur = idx === notes.length - 1 ? 0.38 : 0.16;
+
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.26, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+
+                    osc.connect(gain);
+                    gain.connect(ac.destination);
+                    osc.start(start);
+                    osc.stop(start + dur);
+                });
+            } catch (e) {}
+        }
+
+        // 全部過關：盛大勝利樂章
+        function playVictoryFanfare() {
+            if (!soundEnabled) return;
+            const ac = ensureAudio();
+            if (!ac) return;
+            try {
+                const melody = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+                melody.forEach((freq, idx) => {
+                    const osc = ac.createOscillator();
+                    const gain = ac.createGain();
+                    osc.type = 'triangle';
+                    const start = ac.currentTime + idx * 0.11;
+                    const dur = idx === melody.length - 1 ? 0.48 : 0.24;
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.26, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+                    osc.connect(gain);
+                    gain.connect(ac.destination);
+                    osc.start(start);
+                    osc.stop(start + dur);
+                });
+            } catch (e) {}
+        }
+
+        // 統一處理拼對一片時的「語音 + 階段旋律」回饋
+        function triggerSnapFeedback(lockedCount, total) {
+            if (lockedCount >= total) return; // 全部完成交給勝利慶祝
+
+            const ratio = lockedCount / total;
+
+            // 1. 中段里程碑：75%
+            if (ratio >= 0.75 && !milestonesSpoken.q75) {
+                milestonesSpoken.q75 = true;
+                playMilestoneFanfare(3);
+                speakZh("太厲害了，只剩最後幾片就全部完成了，加油加油！", true);
+                return;
+            }
+
+            // 2. 中段里程碑：50% (完成一半！)
+            if (ratio >= 0.50 && !milestonesSpoken.q50) {
+                milestonesSpoken.q50 = true;
+                playMilestoneFanfare(2);
+                speakZh("哇！已經完成一半了耶！小動物快要出來跟妳玩囉，再加把勁！", true);
+                return;
+            }
+
+            // 3. 中段里程碑：25%
+            if (ratio >= 0.25 && !milestonesSpoken.q25) {
+                milestonesSpoken.q25 = true;
+                playMilestoneFanfare(1);
+                speakZh("已經拼好四分之一囉，繼續加油，小寶貝好棒！", true);
+                return;
+            }
+
+            // 非里程碑片數：播放清脆木琴雙音叮咚
+            playSnapSound();
+
+            // 4. 拼對第一片
+            if (lockedCount === 1 && !milestonesSpoken.first) {
+                milestonesSpoken.first = true;
+                speakZh("好棒喔！拼對第一片了！繼續找找看下一片在哪裡？", true);
+                return;
+            }
+
+            // 5. 只剩最後兩片
+            if (total - lockedCount === 2 && !milestonesSpoken.lastTwo) {
+                milestonesSpoken.lastTwo = true;
+                speakZh("只剩最後兩片囉，眼力真好！", true);
+                return;
+            }
+
+            // 6. 每隔 3 片給予一次短句隨機讚美
+            if (lockedCount > 1 && lockedCount % 3 === 0) {
+                const phrase = PRAISE_PHRASES[praiseIndex % PRAISE_PHRASES.length];
+                praiseIndex++;
+                speakZh(phrase, false);
+            }
+        }
+
+        // ==========================================
+        // 3. 兒童繪本風向量插畫繪製引擎 (含外框延伸邊緣圖案)
+        // ==========================================
+        function renderThemeArtwork(themeIndex) {
+            const fw = fullArtCanvas.width;
+            const fh = fullArtCanvas.height;
+            const w = sourceCanvas.width;
+            const h = sourceCanvas.height;
+
+            fullCtx.clearRect(0, 0, fw, fh);
+            sCtx.clearRect(0, 0, w, h);
+
+            if (themeIndex === 3 && customImage) {
+                const imgRatio = customImage.width / customImage.height;
+                const canvasRatio = fw / fh;
+                let drawW, drawH, offsetX, offsetY;
+                if (imgRatio > canvasRatio) {
+                    drawH = fh;
+                    drawW = fh * imgRatio;
+                    offsetX = (fw - drawW) / 2;
+                    offsetY = 0;
+                } else {
+                    drawW = fw;
+                    drawH = fw / imgRatio;
+                    offsetX = 0;
+                    offsetY = (fh - drawH) / 2;
+                }
+                fullCtx.drawImage(customImage, offsetX, offsetY, drawW, drawH);
+                sCtx.drawImage(fullArtCanvas, ART_PAD_X, ART_PAD_Y, w, h, 0, 0, w, h);
+                updatePeekCanvas();
+                return;
+            }
+
+            fullCtx.save();
+            fullCtx.translate(ART_PAD_X, ART_PAD_Y);
+            if (themeIndex === 0) {
+                drawSharkPartyTheme(fullCtx, w, h);
+            } else if (themeIndex === 1) {
+                drawRainbowCastleTheme(fullCtx, w, h);
+            } else if (themeIndex === 2) {
+                drawOctopusConcertTheme(fullCtx, w, h);
+            }
+            fullCtx.restore();
+
+            sCtx.drawImage(fullArtCanvas, ART_PAD_X, ART_PAD_Y, w, h, 0, 0, w, h);
+            updatePeekCanvas();
+        }
+
+        function updatePeekCanvas() {
+            const peekCanvas = document.getElementById('peek-canvas');
+            if (!peekCanvas) return;
+            const pCtx = peekCanvas.getContext('2d');
+            pCtx.clearRect(0, 0, peekCanvas.width, peekCanvas.height);
+            pCtx.drawImage(sourceCanvas, 0, 0, peekCanvas.width, peekCanvas.height);
+        }
+
+        function drawCuteStar(c, cx, cy, spikes, outerR, innerR, color, rotation = 0) {
+            c.save();
+            c.translate(cx, cy);
+            c.rotate(rotation);
+            c.beginPath();
+            for (let i = 0; i < spikes * 2; i++) {
+                const r = i % 2 === 0 ? outerR : innerR;
+                const angle = (i * Math.PI) / spikes - Math.PI / 2;
+                if (i === 0) c.moveTo(Math.cos(angle) * r, Math.sin(angle) * r);
+                else c.lineTo(Math.cos(angle) * r, Math.sin(angle) * r);
+            }
+            c.closePath();
+            c.fillStyle = color;
+            c.fill();
+            c.restore();
+        }
+
+        function drawPartyBalloon(c, x, y, rx, ry, color, patternType, stringLen = 130) {
+            c.save();
+            c.beginPath();
+            c.moveTo(x, y + ry);
+            c.bezierCurveTo(x - 15, y + ry + stringLen * 0.4, x + 20, y + ry + stringLen * 0.7, x - 5, y + ry + stringLen);
+            c.strokeStyle = '#92400E';
+            c.lineWidth = 3.5;
+            c.lineCap = 'round';
+            c.stroke();
+
+            c.beginPath();
+            c.moveTo(x - 8, y + ry + 6);
+            c.lineTo(x + 8, y + ry + 6);
+            c.lineTo(x, y + ry - 2);
+            c.closePath();
+            c.fillStyle = color;
+            c.fill();
+
+            c.beginPath();
+            c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+            c.fillStyle = color;
+            c.fill();
+            c.save();
+            c.clip();
+
+            if (patternType === 'dots') {
+                c.fillStyle = 'rgba(255, 255, 255, 0.55)';
+                [[-35, -35], [25, -45], [-10, 0], [40, 10], [-40, 35], [15, 45]].forEach(([dx, dy]) => {
+                    c.beginPath();
+                    c.arc(x + dx, y + dy, 13, 0, Math.PI * 2);
+                    c.fill();
+                });
+            } else if (patternType === 'waves') {
+                c.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+                c.lineWidth = 10;
+                for (let wy = -ry + 25; wy < ry; wy += 34) {
+                    c.beginPath();
+                    for (let wx = -rx; wx <= rx; wx += 10) {
+                        const py = y + wy + Math.sin(wx * 0.08) * 7;
+                        if (wx === -rx) c.moveTo(x + wx, py);
+                        else c.lineTo(x + wx, py);
+                    }
+                    c.stroke();
+                }
+            } else if (patternType === 'stripes') {
+                c.strokeStyle = '#FEF08A';
+                c.lineWidth = 11;
+                for (let wy = -ry + 20; wy < ry; wy += 32) {
+                    c.beginPath();
+                    c.moveTo(x - rx, y + wy - 10);
+                    c.quadraticCurveTo(x, y + wy + 15, x + rx, y + wy - 10);
+                    c.stroke();
+                }
+            }
+            c.restore();
+
+            c.beginPath();
+            c.ellipse(x - rx * 0.42, y - ry * 0.35, rx * 0.14, ry * 0.25, -0.4, 0, Math.PI * 2);
+            c.fillStyle = 'rgba(255, 255, 255, 0.65)';
+            c.fill();
+            c.restore();
+        }
+
+        function drawCuteShark(c, x, y, scale, bodyColor, bellyColor, outlineColor, expression = 'happy', angle = 0) {
+            c.save();
+            c.translate(x, y);
+            c.rotate(angle);
+            c.scale(scale, scale);
+            c.lineJoin = 'round';
+            c.lineCap = 'round';
+
+            // 背鰭
+            c.beginPath();
+            c.moveTo(-25, -95);
+            c.quadraticCurveTo(5, -148, 25, -135);
+            c.quadraticCurveTo(18, -100, 32, -85);
+            c.closePath();
+            c.fillStyle = bodyColor;
+            c.fill();
+            c.lineWidth = 7;
+            c.strokeStyle = outlineColor;
+            c.stroke();
+
+            // 側鰭
+            c.beginPath();
+            c.moveTo(-115, 25);
+            c.quadraticCurveTo(-165, 55, -145, 85);
+            c.quadraticCurveTo(-105, 85, -85, 55);
+            c.fillStyle = bodyColor;
+            c.fill();
+            c.stroke();
+
+            c.beginPath();
+            c.moveTo(115, 25);
+            c.quadraticCurveTo(165, 55, 145, 85);
+            c.quadraticCurveTo(105, 85, 85, 55);
+            c.fillStyle = bodyColor;
+            c.fill();
+            c.stroke();
+
+            // 身體
+            c.beginPath();
+            c.ellipse(0, 10, 135, 118, 0, 0, Math.PI * 2);
+            c.fillStyle = bodyColor;
+            c.fill();
+            c.lineWidth = 8;
+            c.strokeStyle = outlineColor;
+            c.stroke();
+
+            // 肚皮臉頰白區
+            c.save();
+            c.beginPath();
+            c.ellipse(0, 10, 131, 114, 0, 0, Math.PI * 2);
+            c.clip();
+
+            c.beginPath();
+            c.moveTo(-140, 25);
+            c.quadraticCurveTo(-65, 5, 0, 28);
+            c.quadraticCurveTo(65, 5, 140, 25);
+            c.lineTo(140, 140);
+            c.lineTo(-140, 140);
+            c.closePath();
+            c.fillStyle = bellyColor;
+            c.fill();
+            c.lineWidth = 6;
+            c.strokeStyle = outlineColor;
+            c.stroke();
+            c.restore();
+
+            // 眼睛
+            const drawEye = (ex, ey, wink = false) => {
+                c.save();
+                c.translate(ex, ey);
+                if (wink) {
+                    c.beginPath();
+                    c.arc(0, 5, 22, Math.PI * 1.15, Math.PI * 1.85);
+                    c.lineWidth = 7;
+                    c.strokeStyle = outlineColor;
+                    c.stroke();
+                } else {
+                    c.beginPath();
+                    c.arc(0, 0, 28, 0, Math.PI * 2);
+                    c.fillStyle = '#FFFFFF';
+                    c.fill();
+                    c.lineWidth = 5;
+                    c.strokeStyle = outlineColor;
+                    c.stroke();
+
+                    c.beginPath();
+                    c.arc(4, 2, 19, 0, Math.PI * 2);
+                    c.fillStyle = '#4A2511';
+                    c.fill();
+
+                    c.beginPath();
+                    c.arc(-4, -6, 7, 0, Math.PI * 2);
+                    c.fillStyle = '#FFFFFF';
+                    c.fill();
+                    c.beginPath();
+                    c.arc(9, 7, 3.5, 0, Math.PI * 2);
+                    c.fillStyle = '#FFFFFF';
+                    c.fill();
+                }
+                c.restore();
+            };
+
+            drawEye(-54, -22, expression === 'wink');
+            drawEye(54, -22, false);
+
+            drawCuteStar(c, -86, 16, 5, 11, 5, '#FBBF24', 0.2);
+            drawCuteStar(c, 86, 16, 5, 11, 5, '#FBBF24', -0.2);
+
+            if (expression === 'wink') {
+                c.beginPath();
+                c.ellipse(0, 42, 14, 11, 0, 0, Math.PI * 2);
+                c.fillStyle = '#FB7185';
+                c.fill();
+                c.lineWidth = 5;
+                c.strokeStyle = outlineColor;
+                c.stroke();
+            } else {
+                c.beginPath();
+                c.moveTo(-62, 34);
+                c.quadraticCurveTo(0, 44, 62, 34);
+                c.bezierCurveTo(55, 96, -55, 96, -62, 34);
+                c.closePath();
+                c.fillStyle = '#E11D48';
+                c.fill();
+                c.lineWidth = 6;
+                c.strokeStyle = outlineColor;
+                c.stroke();
+
+                c.save();
+                c.clip();
+                c.beginPath();
+                c.ellipse(0, 82, 42, 24, 0, 0, Math.PI * 2);
+                c.fillStyle = '#FDA4AF';
+                c.fill();
+
+                c.fillStyle = '#FFFFFF';
+                c.strokeStyle = outlineColor;
+                c.lineWidth = 3.5;
+                [-38, -14, 10, 34].forEach(tx => {
+                    c.beginPath();
+                    c.moveTo(tx - 10, 35);
+                    c.lineTo(tx, 51);
+                    c.lineTo(tx + 10, 35);
+                    c.closePath();
+                    c.fill();
+                    c.stroke();
+                });
+                c.restore();
+            }
+            c.restore();
+        }
+
+        // 主題 1：【鯊魚寶寶氣球派對】
+        function drawSharkPartyTheme(c, w, h) {
+            c.fillStyle = '#A8CBE4';
+            c.fillRect(-ART_PAD_X, -ART_PAD_Y, w + ART_PAD_X * 2, h + ART_PAD_Y * 2);
+
+            c.save();
+            c.translate(270, 220);
+            c.rotate(-0.35);
+            c.fillStyle = '#9BC6BE';
+            c.fillRect(-140, -130, 280, 260);
+            c.restore();
+
+            c.save();
+            c.translate(850, 280);
+            c.rotate(-0.18);
+            c.fillStyle = '#F3B8C8';
+            c.fillRect(-135, -130, 290, 260);
+            c.restore();
+
+            c.fillStyle = '#E8C59B';
+            c.fillRect(150, 560, 360, 290 + ART_PAD_Y);
+
+            c.fillStyle = '#C9DCE8';
+            c.fillRect(670, 570, 330 + ART_PAD_X, 280 + ART_PAD_Y);
+
+            drawPartyBalloon(c, 115, 72, 62, 74, '#8B93C7', 'waves', 135);
+            drawPartyBalloon(c, 710, 76, 86, 102, '#FACC15', 'dots', 160);
+            drawPartyBalloon(c, 695, 515, 85, 102, '#EC6A96', 'stripes', 235);
+
+            drawCuteShark(c, 285, 220, 1.04, '#EC3E7C', '#FFF7ED', '#6B2138', 'wink', 0.25);
+
+            // 橘色小河豚
+            c.save();
+            c.translate(855, 295);
+            c.lineJoin = 'round';
+            c.lineCap = 'round';
+            c.beginPath();
+            c.ellipse(0, -72, 22, 18, 0, 0, Math.PI * 2);
+            c.fillStyle = '#EA580C';
+            c.fill();
+            c.lineWidth = 6;
+            c.strokeStyle = '#5C2208';
+            c.stroke();
+
+            c.beginPath();
+            c.arc(0, 0, 74, 0, Math.PI * 2);
+            c.fillStyle = '#F97316';
+            c.fill();
+            c.stroke();
+
+            c.beginPath();
+            c.arc(-24, -14, 28, 0, Math.PI * 2);
+            c.arc(24, -14, 28, 0, Math.PI * 2);
+            c.fillStyle = '#FFFBEB';
+            c.fill();
+            c.stroke();
+
+            c.beginPath();
+            c.arc(-18, -14, 11, 0, Math.PI * 2);
+            c.arc(18, -14, 11, 0, Math.PI * 2);
+            c.fillStyle = '#431407';
+            c.fill();
+
+            c.beginPath();
+            c.arc(0, 22, 18, 0, Math.PI * 2);
+            c.fillStyle = '#DC2626';
+            c.fill();
+            c.stroke();
+            c.beginPath();
+            c.arc(0, 22, 7, 0, Math.PI * 2);
+            c.fillStyle = '#431407';
+            c.fill();
+            c.restore();
+
+            drawCuteShark(c, 355, 725, 1.22, '#FACC15', '#FFFBEB', '#713F12', 'happy', -0.05);
+            drawCuteShark(c, 880, 775, 0.96, '#1D63B8', '#F8FAFC', '#1E293B', 'happy', -0.15);
+
+            const stars = [
+                [495, 18, 32, '#55B467', 0.2],
+                [935, 30, 28, '#58A4B0', -0.3],
+                [22, 375, 30, '#F97316', 0.1],
+                [515, 455, 24, '#F472B6', 0.25],
+                [885, 515, 24, '#FEF9C3', -0.15],
+                [95, 625, 18, '#FACC15', 0.3],
+                [90, 735, 34, '#38BDF8', -0.2],
+                [595, 645, 16, '#FEF08A', 0.1]
+            ];
+            stars.forEach(([sx, sy, sr, scolor, srot]) => {
+                drawCuteStar(c, sx, sy, 5, sr, sr * 0.48, scolor, srot);
+            });
+
+            c.save();
+            c.fillStyle = '#783528';
+            c.font = 'italic bold 54px "Fredoka", Georgia, cursive';
+            c.fillText("Let's Have", 62, 465);
+            c.fillText("adventures", 125, 525);
+            c.restore();
+        }
+
+        // 主題 2：【海底彩虹城堡】
+        function drawRainbowCastleTheme(c, w, h) {
+            const grad = c.createLinearGradient(0, -ART_PAD_Y, 0, h + ART_PAD_Y);
+            grad.addColorStop(0, '#BAE6FD');
+            grad.addColorStop(1, '#DDD6FE');
+            c.fillStyle = grad;
+            c.fillRect(-ART_PAD_X, -ART_PAD_Y, w + ART_PAD_X * 2, h + ART_PAD_Y * 2);
+
+            const rainbowColors = ['#FDA4AF', '#FDE047', '#86EFAC', '#93C5FD', '#C4B5FD'];
+            rainbowColors.forEach((col, i) => {
+                c.beginPath();
+                c.arc(w / 2, h * 0.72, 480 - i * 28, Math.PI, Math.PI * 2);
+                c.strokeStyle = col;
+                c.lineWidth = 26;
+                c.stroke();
+            });
+
+            c.beginPath();
+            c.moveTo(-ART_PAD_X, h * 0.76);
+            c.quadraticCurveTo(w * 0.3, h * 0.71, w * 0.6, h * 0.77);
+            c.quadraticCurveTo(w * 0.85, h * 0.81, w + ART_PAD_X, h * 0.74);
+            c.lineTo(w + ART_PAD_X, h + ART_PAD_Y);
+            c.lineTo(-ART_PAD_X, h + ART_PAD_Y);
+            c.fillStyle = '#FDE68A';
+            c.fill();
+
+            c.save();
+            c.lineJoin = 'round';
+            c.lineWidth = 7;
+            c.strokeStyle = '#831843';
+
+            const drawTower = (tx, ty, tw, th, roofColor) => {
+                c.fillStyle = '#FBCFE8';
+                c.fillRect(tx, ty, tw, th);
+                c.strokeRect(tx, ty, tw, th);
+                c.beginPath();
+                c.moveTo(tx - 15, ty);
+                c.lineTo(tx + tw / 2, ty - 85);
+                c.lineTo(tx + tw + 15, ty);
+                c.closePath();
+                c.fillStyle = roofColor;
+                c.fill();
+                c.stroke();
+            };
+
+            drawTower(280, 380, 95, 280, '#F472B6');
+            drawTower(625, 380, 95, 280, '#F472B6');
+            drawTower(425, 310, 150, 350, '#A78BFA');
+
+            c.beginPath();
+            c.arc(500, 560, 48, Math.PI, 0);
+            c.lineTo(548, 660);
+            c.lineTo(452, 660);
+            c.closePath();
+            c.fillStyle = '#FEF08A';
+            c.fill();
+            c.stroke();
+            c.restore();
+
+            drawCuteShark(c, 125, 520, 0.72, '#38BDF8', '#FFFFFF', '#0369A1', 'happy', 0.2);
+            drawCuteShark(c, 875, 520, 0.72, '#FB7185', '#FFF1F2', '#9F1239', 'wink', -0.2);
+
+            for (let i = 0; i < 16; i++) {
+                const bx = -30 + (i * 73) % (w + 60);
+                const by = -30 + (i * 59) % 360;
+                c.beginPath();
+                c.arc(bx, by, 13 + (i % 3) * 6, 0, Math.PI * 2);
+                c.fillStyle = 'rgba(255, 255, 255, 0.65)';
+                c.fill();
+                c.strokeStyle = '#FFFFFF';
+                c.lineWidth = 3;
+                c.stroke();
+            }
+        }
+
+        // 主題 3：【開心章魚音樂會】
+        function drawOctopusConcertTheme(c, w, h) {
+            c.fillStyle = '#CCFBF1';
+            c.fillRect(-ART_PAD_X, -ART_PAD_Y, w + ART_PAD_X * 2, h + ART_PAD_Y * 2);
+
+            c.fillStyle = '#99F6E4';
+            [[50, 60, 95], [950, 80, 105], [70, 790, 105], [930, 770, 95]].forEach(([cx, cy, cr]) => {
+                c.beginPath();
+                c.arc(cx, cy, cr, 0, Math.PI * 2);
+                c.fill();
+            });
+
+            c.save();
+            c.translate(500, 440);
+            c.lineJoin = 'round';
+            c.lineCap = 'round';
+            c.lineWidth = 8;
+            c.strokeStyle = '#881337';
+
+            [-140, -105, -75, -40, 15, 165].forEach((deg, idx) => {
+                c.save();
+                c.rotate((deg * Math.PI) / 180);
+                c.beginPath();
+                c.moveTo(0, 60);
+                c.quadraticCurveTo(idx % 2 === 0 ? 45 : -45, 160, 0, 230);
+                c.quadraticCurveTo(idx % 2 === 0 ? -35 : 35, 255, idx % 2 === 0 ? -15 : 15, 210);
+                c.strokeStyle = '#881337';
+                c.lineWidth = 34;
+                c.stroke();
+                c.strokeStyle = '#FB7185';
+                c.lineWidth = 20;
+                c.stroke();
+                c.restore();
+            });
+
+            c.beginPath();
+            c.arc(0, -20, 145, 0, Math.PI * 2);
+            c.fillStyle = '#FB7185';
+            c.fill();
+            c.lineWidth = 8;
+            c.strokeStyle = '#881337';
+            c.stroke();
+
+            c.beginPath();
+            c.moveTo(-45, -155);
+            c.lineTo(-55, -205);
+            c.lineTo(-20, -180);
+            c.lineTo(0, -215);
+            c.lineTo(20, -180);
+            c.lineTo(55, -205);
+            c.lineTo(45, -155);
+            c.closePath();
+            c.fillStyle = '#FACC15';
+            c.fill();
+            c.stroke();
+
+            [-50, 50].forEach(ex => {
+                c.beginPath();
+                c.arc(ex, -25, 26, 0, Math.PI * 2);
+                c.fillStyle = '#FFFFFF';
+                c.fill();
+                c.stroke();
+                c.beginPath();
+                c.arc(ex, -23, 14, 0, Math.PI * 2);
+                c.fillStyle = '#4C0519';
+                c.fill();
+                c.beginPath();
+                c.arc(ex - 5, -28, 5, 0, Math.PI * 2);
+                c.fillStyle = '#FFFFFF';
+                c.fill();
+            });
+
+            c.beginPath();
+            c.arc(0, 15, 36, 0.15 * Math.PI, 0.85 * Math.PI);
+            c.lineWidth = 8;
+            c.stroke();
+            c.restore();
+
+            [[130, 150, '#F59E0B'], [870, 140, '#EC4899'], [140, 630, '#3B82F6'], [860, 620, '#8B5CF6']].forEach(([nx, ny, ncol]) => {
+                c.save();
+                c.translate(nx, ny);
+                c.fillStyle = ncol;
+                c.beginPath();
+                c.ellipse(0, 20, 18, 13, -0.3, 0, Math.PI * 2);
+                c.fill();
+                c.fillRect(10, -35, 8, 55);
+                c.fillRect(10, -35, 28, 10);
+                c.restore();
+            });
+
+            drawCuteStar(c, 500, 100, 5, 32, 15, '#FACC15', 0);
+            drawCuteStar(c, 120, 390, 5, 26, 12, '#F472B6', 0.3);
+            drawCuteStar(c, 880, 390, 5, 26, 12, '#38BDF8', -0.3);
+        }
+
+        // ==========================================
+        // 4. 拼圖幾何與散落托盤座標計算 (保證精準片數)
+        // ==========================================
+        function getRandomTrayPosition(pw, ph) {
+            const cw = viewWidth;
+            const ch = viewHeight;
+            const margin = 12;
+            const isLandscape = cw > ch * 1.1;
+
+            const outerLeft = board.x - board.bezelX;
+            const outerRight = board.x + board.width + board.bezelX;
+            const outerBottom = board.y + board.height + board.bezelY;
+
+            if (isLandscape) {
+                const leftSpace = outerLeft - pw - margin * 2;
+                const rightSpace = cw - outerRight - pw - margin * 2;
+                const putLeft = (leftSpace > 16 && (Math.random() < 0.5 || rightSpace <= 16));
+
+                if (putLeft) {
+                    return {
+                        x: margin + Math.random() * Math.max(4, leftSpace),
+                        y: margin + 36 + Math.random() * Math.max(4, ch - ph - margin * 2 - 36)
+                    };
+                } else {
+                    const startX = outerRight + margin;
+                    return {
+                        x: startX + Math.random() * Math.max(4, cw - startX - pw - margin),
+                        y: margin + 36 + Math.random() * Math.max(4, ch - ph - margin * 2 - 36)
+                    };
+                }
+            } else {
+                const startY = outerBottom + margin;
+                const availH = Math.max(4, ch - startY - ph - margin);
+                return {
+                    x: margin + Math.random() * Math.max(4, cw - pw - margin * 2),
+                    y: startY + Math.random() * availH
+                };
+            }
+        }
+
+        function generatePuzzlePieces() {
+            pieces = [];
+            isCompleted = false;
+            milestonesSpoken = {
+                first: false,
+                q25: false,
+                q50: false,
+                q75: false,
+                lastTwo: false
+            };
+            document.getElementById('victory-modal').classList.add('hidden');
+
+            const hTabs = Array.from({ length: rows + 1 }, () => Array(cols).fill(0));
+            const vTabs = Array.from({ length: rows }, () => Array(cols + 1).fill(0));
+
+            for (let r = 1; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    hTabs[r][c] = Math.random() > 0.5 ? 1 : -1;
+                }
+            }
+            for (let r = 0; r < rows; r++) {
+                for (let c = 1; c < cols; c++) {
+                    vTabs[r][c] = Math.random() > 0.5 ? 1 : -1;
+                }
+            }
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const correctX = board.x + c * board.pieceW;
+                    const correctY = board.y + r * board.pieceH;
+                    const pos = getRandomTrayPosition(board.pieceW, board.pieceH);
+
+                    pieces.push({
+                        id: r * cols + c,
+                        row: r,
+                        col: c,
+                        top: -hTabs[r][c],
+                        bottom: hTabs[r + 1][c],
+                        left: -vTabs[r][c],
+                        right: vTabs[r][c + 1],
+                        correctX: correctX,
+                        correctY: correctY,
+                        x: pos.x,
+                        y: pos.y,
+                        isLocked: false,
+                        snapAnim: 0
+                    });
+                }
+            }
+
+            // 打亂疊放順序
+            for (let i = pieces.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [pieces[i], pieces[j]] = [pieces[j], pieces[i]];
+            }
+
+            updateProgressUI();
+            resetIdleTimer();
+        }
+
+        function tracePiecePath(c, x, y, w, h, top, right, bottom, left) {
+            const tabSize = Math.min(w, h) * 0.22;
+
+            c.beginPath();
+            c.moveTo(x, y);
+
+            // 上邊
+            if (top === 0) {
+                c.lineTo(x + w, y);
+            } else {
+                const dir = top;
+                const midX = x + w * 0.5;
+                c.lineTo(midX - tabSize * 0.85, y);
+                c.bezierCurveTo(
+                    midX - tabSize * 0.4, y,
+                    midX - tabSize * 1.15, y - dir * tabSize * 1.05,
+                    midX, y - dir * tabSize * 1.05
+                );
+                c.bezierCurveTo(
+                    midX + tabSize * 1.15, y - dir * tabSize * 1.05,
+                    midX + tabSize * 0.4, y,
+                    midX + tabSize * 0.85, y
+                );
+                c.lineTo(x + w, y);
+            }
+
+            // 右邊
+            if (right === 0) {
+                c.lineTo(x + w, y + h);
+            } else {
+                const dir = right;
+                const midY = y + h * 0.5;
+                c.lineTo(x + w, midY - tabSize * 0.85);
+                c.bezierCurveTo(
+                    x + w, midY - tabSize * 0.4,
+                    x + w + dir * tabSize * 1.05, midY - tabSize * 1.15,
+                    x + w + dir * tabSize * 1.05, midY
+                );
+                c.bezierCurveTo(
+                    x + w + dir * tabSize * 1.05, midY + tabSize * 1.15,
+                    x + w, midY + tabSize * 0.4,
+                    x + w, midY + tabSize * 0.85
+                );
+                c.lineTo(x + w, y + h);
+            }
+
+            // 下邊
+            if (bottom === 0) {
+                c.lineTo(x, y + h);
+            } else {
+                const dir = bottom;
+                const midX = x + w * 0.5;
+                c.lineTo(midX + tabSize * 0.85, y + h);
+                c.bezierCurveTo(
+                    midX + tabSize * 0.4, y + h,
+                    midX + tabSize * 1.15, y + h + dir * tabSize * 1.05,
+                    midX, y + h + dir * tabSize * 1.05
+                );
+                c.bezierCurveTo(
+                    midX - tabSize * 1.15, y + h + dir * tabSize * 1.05,
+                    midX - tabSize * 0.4, y + h,
+                    midX - tabSize * 0.85, y + h
+                );
+                c.lineTo(x, y + h);
+            }
+
+            // 左邊
+            if (left === 0) {
+                c.lineTo(x, y);
+            } else {
+                const dir = left;
+                const midY = y + h * 0.5;
+                c.lineTo(x, midY + tabSize * 0.85);
+                c.bezierCurveTo(
+                    x, midY + tabSize * 0.4,
+                    x - dir * tabSize * 1.05, midY + tabSize * 1.15,
+                    x - dir * tabSize * 1.05, midY
+                );
+                c.bezierCurveTo(
+                    x - dir * tabSize * 1.05, midY - tabSize * 1.15,
+                    x, midY - tabSize * 0.4,
+                    x, midY - tabSize * 0.85
+                );
+                c.lineTo(x, y);
+            }
+
+            c.closePath();
+        }
+
+        // ==========================================
+        // 5. iPad Safari / 手機安全尺寸偵測與 Retina 縮放
+        // ==========================================
+        function resizeCanvas() {
+            const oldBoard = { ...board };
+            const rect = container.getBoundingClientRect();
+            const headerH = headerEl ? headerEl.getBoundingClientRect().height : 58;
+
+            let cw = rect.width || container.clientWidth || window.innerWidth;
+            let ch = rect.height || container.clientHeight || (window.innerHeight - headerH);
+
+            if (cw < 50) cw = window.innerWidth || 768;
+            if (ch < 50) ch = Math.max(240, (window.innerHeight || 1024) - headerH);
+
+            viewWidth = cw;
+            viewHeight = ch;
+            dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+            canvas.width = Math.round(cw * dpr);
+            canvas.height = Math.round(ch * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const aspect = sourceCanvas.width / sourceCanvas.height;
+            const isLandscape = cw > ch * 1.1;
+
+            if (isLandscape) {
+                const maxH = ch * 0.80;
+                const maxW = cw * 0.48;
+                let bw = maxW;
+                let bh = bw / aspect;
+                if (bh > maxH) {
+                    bh = maxH;
+                    bw = bh * aspect;
+                }
+                board.width = bw;
+                board.height = bh;
+                board.bezelX = bw * (ART_PAD_X / sourceCanvas.width);
+                board.bezelY = bh * (ART_PAD_Y / sourceCanvas.height);
+                board.x = (cw - bw) / 2;
+                board.y = (ch - bh) / 2 + 4;
+            } else {
+                const maxW = cw * 0.78;
+                const maxH = ch * 0.46;
+                let bw = maxW;
+                let bh = bw / aspect;
+                if (bh > maxH) {
+                    bh = maxH;
+                    bw = bh * aspect;
+                }
+                board.width = bw;
+                board.height = bh;
+                board.bezelX = bw * (ART_PAD_X / sourceCanvas.width);
+                board.bezelY = bh * (ART_PAD_Y / sourceCanvas.height);
+                board.x = (cw - bw) / 2;
+                board.y = 40 + board.bezelY;
+            }
+
+            board.pieceW = board.width / cols;
+            board.pieceH = board.height / rows;
+
+            if (pieces.length > 0 && oldBoard.width > 0) {
+                const scaleX = board.width / oldBoard.width;
+                const scaleY = board.height / oldBoard.height;
+
+                pieces.forEach(p => {
+                    p.correctX = board.x + p.col * board.pieceW;
+                    p.correctY = board.y + p.row * board.pieceH;
+                    if (p.isLocked) {
+                        p.x = p.correctX;
+                        p.y = p.correctY;
+                    } else {
+                        p.x = Math.min(Math.max(8, p.x * scaleX), cw - board.pieceW - 8);
+                        p.y = Math.min(Math.max(36, p.y * scaleY), ch - board.pieceH - 8);
+                    }
+                });
+            }
+        }
+
+        // ==========================================
+        // 6. 粒子慶祝特效 (星星與彩帶)
+        // ==========================================
+        function spawnSnapStars(cx, cy) {
+            const colors = ['#FACC15', '#F472B6', '#38BDF8', '#4ADE80', '#FB923C'];
+            for (let i = 0; i < 14; i++) {
+                const angle = (Math.PI * 2 * i) / 14 + Math.random() * 0.3;
+                const speed = 2.2 + Math.random() * 3.5;
+                particles.push({
+                    x: cx,
+                    y: cy,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 1.2,
+                    size: 7 + Math.random() * 6,
+                    color: colors[i % colors.length],
+                    life: 1,
+                    decay: 0.025 + Math.random() * 0.015,
+                    rot: Math.random() * Math.PI,
+                    type: 'star'
+                });
+            }
+        }
+
+        function spawnVictoryConfetti() {
+            const colors = ['#F43F5E', '#FACC15', '#38BDF8', '#4ADE80', '#A855F7', '#FB923C'];
+            for (let i = 0; i < 85; i++) {
+                particles.push({
+                    x: viewWidth * (0.15 + Math.random() * 0.7),
+                    y: viewHeight * 0.35,
+                    vx: (Math.random() - 0.5) * 11,
+                    vy: -5 - Math.random() * 8,
+                    size: 7 + Math.random() * 6,
+                    color: colors[i % colors.length],
+                    life: 1.5,
+                    decay: 0.012,
+                    rot: Math.random() * Math.PI,
+                    type: i % 2 === 0 ? 'star' : 'confetti'
+                });
+            }
+        }
+
+        function updateAndDrawParticles() {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.x += pt.vx;
+                pt.y += pt.vy;
+                pt.vy += 0.16;
+                pt.rot += 0.08;
+                pt.life -= pt.decay;
+
+                if (pt.life <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.globalAlpha = Math.min(1, pt.life);
+                if (pt.type === 'star') {
+                    drawCuteStar(ctx, pt.x, pt.y, 5, pt.size, pt.size * 0.45, pt.color, pt.rot);
+                } else {
+                    ctx.translate(pt.x, pt.y);
+                    ctx.rotate(pt.rot);
+                    ctx.fillStyle = pt.color;
+                    ctx.fillRect(-pt.size / 2, -pt.size / 3, pt.size, pt.size * 0.65);
+                }
+                ctx.restore();
+            }
+        }
+
+        // ==========================================
+        // 7. 主渲染迴圈 (實體木紋凹槽底板 + 邊框線索)
+        // ==========================================
+        function roundRect(c, x, y, w, h, r) {
+            c.beginPath();
+            c.moveTo(x + r, y);
+            c.arcTo(x + w, y, x + w, y + h, r);
+            c.arcTo(x + w, y + h, x, y + h, r);
+            c.arcTo(x, y + h, x, y, r);
+            c.arcTo(x, y, x + w, y, r);
+            c.closePath();
+        }
+
+        function renderLoop() {
+            ctx.clearRect(0, 0, viewWidth, viewHeight);
+
+            const bx = board.x - board.bezelX;
+            const by = board.y - board.bezelY;
+            const bw = board.width + board.bezelX * 2;
+            const bh = board.height + board.bezelY * 2;
+            const outerRadius = Math.max(10, Math.min(board.bezelX, board.bezelY) * 0.85);
+
+            // 1. 天空藍圓角外框底盤陰影
+            ctx.save();
+            ctx.shadowColor = 'rgba(14, 116, 144, 0.22)';
+            ctx.shadowBlur = 18;
+            ctx.shadowOffsetY = 8;
+            roundRect(ctx, bx, by, bw, bh, outerRadius);
+            ctx.fillStyle = '#A8CBE4';
+            ctx.fill();
+            ctx.restore();
+
+            // 2. 外框延伸插畫 (除非切換到「無提示」)
+            ctx.save();
+            roundRect(ctx, bx, by, bw, bh, outerRadius);
+            ctx.clip();
+
+            if (hintLevel !== 3) {
+                ctx.drawImage(fullArtCanvas, bx, by, bw, bh);
+            } else {
+                ctx.fillStyle = '#A8CBE4';
+                ctx.fillRect(bx, by, bw, bh);
+            }
+
+            roundRect(ctx, bx, by, bw, bh, outerRadius);
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+            ctx.stroke();
+            ctx.restore();
+
+            // 3. 中央牛皮紙木紋凹槽底板
+            ctx.save();
+            ctx.fillStyle = '#DEC7A4';
+            ctx.fillRect(board.x, board.y, board.width, board.height);
+
+            const insetTop = ctx.createLinearGradient(0, board.y, 0, board.y + 12);
+            insetTop.addColorStop(0, 'rgba(92, 64, 35, 0.32)');
+            insetTop.addColorStop(1, 'rgba(92, 64, 35, 0)');
+            ctx.fillStyle = insetTop;
+            ctx.fillRect(board.x, board.y, board.width, 12);
+
+            const insetLeft = ctx.createLinearGradient(board.x, 0, board.x + 12, 0);
+            insetLeft.addColorStop(0, 'rgba(92, 64, 35, 0.25)');
+            insetLeft.addColorStop(1, 'rgba(92, 64, 35, 0)');
+            ctx.fillStyle = insetLeft;
+            ctx.fillRect(board.x, board.y, 12, board.height);
+
+            // 4. 根據提示難易度繪製底板內部參考
+            if (hintLevel === 1) {
+                ctx.save();
+                ctx.globalAlpha = 0.24;
+                pieces.forEach(p => {
+                    const isEdge = (p.row === 0 || p.row === rows - 1 || p.col === 0 || p.col === cols - 1);
+                    if (isEdge) {
+                        ctx.save();
+                        tracePiecePath(ctx, p.correctX, p.correctY, board.pieceW, board.pieceH, p.top, p.right, p.bottom, p.left);
+                        ctx.clip();
+                        ctx.drawImage(sourceCanvas, board.x, board.y, board.width, board.height);
+                        ctx.restore();
+                    }
+                });
+                ctx.restore();
+            } else if (hintLevel === 2) {
+                ctx.save();
+                ctx.globalAlpha = 0.18;
+                ctx.drawImage(sourceCanvas, board.x, board.y, board.width, board.height);
+                ctx.restore();
+            }
+
+            // 5. 底板刀模壓線
+            ctx.strokeStyle = 'rgba(101, 67, 33, 0.26)';
+            ctx.lineWidth = 1.5;
+            pieces.forEach(p => {
+                tracePiecePath(ctx, p.correctX, p.correctY, board.pieceW, board.pieceH, p.top, p.right, p.bottom, p.left);
+                ctx.stroke();
+            });
+
+            ctx.strokeStyle = 'rgba(71, 47, 23, 0.45)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(board.x, board.y, board.width, board.height);
+            ctx.restore();
+
+            // 6. 繪製拼圖片
+            const lockedPieces = pieces.filter(p => p.isLocked);
+            const loosePieces = pieces.filter(p => !p.isLocked && p !== draggingPiece);
+
+            lockedPieces.forEach(p => drawSinglePiece(p, false));
+            loosePieces.forEach(p => drawSinglePiece(p, false));
+            if (draggingPiece) {
+                drawSinglePiece(draggingPiece, true);
+            }
+
+            // 7. 粒子特效
+            updateAndDrawParticles();
+
+            requestAnimationFrame(renderLoop);
+        }
+
+        function drawSinglePiece(p, isDragging) {
+            ctx.save();
+
+            let scale = 1;
+            if (p.snapAnim > 0) {
+                scale = 1 + Math.sin(p.snapAnim * Math.PI) * 0.14;
+                p.snapAnim = Math.max(0, p.snapAnim - 0.05);
+            } else if (isDragging) {
+                scale = 1.08;
+            }
+
+            const centerX = p.x + board.pieceW / 2;
+            const centerY = p.y + board.pieceH / 2;
+
+            ctx.translate(centerX, centerY);
+            ctx.scale(scale, scale);
+            ctx.translate(-centerX, -centerY);
+
+            if (isDragging) {
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.34)';
+                ctx.shadowBlur = 16;
+                ctx.shadowOffsetX = 5;
+                ctx.shadowOffsetY = 10;
+            } else if (!p.isLocked) {
+                ctx.shadowColor = 'rgba(15, 23, 42, 0.22)';
+                ctx.shadowBlur = 6;
+                ctx.shadowOffsetX = 2;
+                ctx.shadowOffsetY = 3;
+            }
+
+            tracePiecePath(ctx, p.x, p.y, board.pieceW, board.pieceH, p.top, p.right, p.bottom, p.left);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fill();
+
+            ctx.shadowColor = 'transparent';
+            ctx.save();
+            ctx.clip();
+
+            const imgDrawX = p.x - p.col * board.pieceW;
+            const imgDrawY = p.y - p.row * board.pieceH;
+            ctx.drawImage(sourceCanvas, imgDrawX, imgDrawY, board.width, board.height);
+
+            ctx.lineWidth = p.isLocked ? 1.2 : 2.5;
+            ctx.strokeStyle = p.isLocked ? 'rgba(255, 255, 255, 0.35)' : 'rgba(255, 255, 255, 0.78)';
+            ctx.stroke();
+            ctx.restore();
+
+            tracePiecePath(ctx, p.x, p.y, board.pieceW, board.pieceH, p.top, p.right, p.bottom, p.left);
+            ctx.lineWidth = p.isLocked ? 1.1 : 2;
+            ctx.strokeStyle = p.isLocked ? 'rgba(30, 41, 59, 0.25)' : 'rgba(30, 41, 59, 0.45)';
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 8. 觸控與滑鼠拖曳 + 自動磁吸對齊
+        // ==========================================
+        function getPointerPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches && e.touches.length > 0 ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches && e.touches.length > 0 ? e.touches[0].clientY : e.clientY;
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        function onPointerDown(e) {
+            unlockAudioAndWelcome();
+            resetIdleTimer();
+            if (isCompleted) return;
+            const pos = getPointerPos(e);
+
+            const hitPadding = 15;
+            for (let i = pieces.length - 1; i >= 0; i--) {
+                const p = pieces[i];
+                if (p.isLocked) continue;
+
+                if (
+                    pos.x >= p.x - hitPadding &&
+                    pos.x <= p.x + board.pieceW + hitPadding &&
+                    pos.y >= p.y - hitPadding &&
+                    pos.y <= p.y + board.pieceH + hitPadding
+                ) {
+                    draggingPiece = p;
+                    dragOffsetX = pos.x - p.x;
+                    dragOffsetY = pos.y - p.y;
+
+                    pieces.splice(i, 1);
+                    pieces.push(p);
+
+                    playPickupSound();
+                    break;
+                }
+            }
+        }
+
+        function onPointerMove(e) {
+            if (!draggingPiece) return;
+            if (e.cancelable) e.preventDefault();
+            const pos = getPointerPos(e);
+
+            let newX = pos.x - dragOffsetX;
+            let newY = pos.y - dragOffsetY;
+
+            newX = Math.max(-board.pieceW * 0.15, Math.min(viewWidth - board.pieceW * 0.85, newX));
+            newY = Math.max(0, Math.min(viewHeight - board.pieceH * 0.85, newY));
+
+            draggingPiece.x = newX;
+            draggingPiece.y = newY;
+        }
+
+        function onPointerUp() {
+            if (!draggingPiece) return;
+
+            const p = draggingPiece;
+            draggingPiece = null;
+            resetIdleTimer();
+
+            const snapThreshold = Math.min(board.pieceW, board.pieceH) * 0.35;
+            const dist = Math.hypot(p.x - p.correctX, p.y - p.correctY);
+
+            if (dist <= snapThreshold) {
+                p.x = p.correctX;
+                p.y = p.correctY;
+                p.isLocked = true;
+                p.snapAnim = 1;
+
+                spawnSnapStars(p.x + board.pieceW / 2, p.y + board.pieceH / 2);
+
+                const lockedCount = updateProgressUI();
+                const total = rows * cols;
+                triggerSnapFeedback(lockedCount, total);
+                checkWinCondition();
+            }
+        }
+
+        canvas.addEventListener('mousedown', onPointerDown);
+        window.addEventListener('mousemove', onPointerMove);
+        window.addEventListener('mouseup', onPointerUp);
+
+        canvas.addEventListener('touchstart', onPointerDown, { passive: false });
+        window.addEventListener('touchmove', onPointerMove, { passive: false });
+        window.addEventListener('touchend', onPointerUp);
+        window.addEventListener('touchcancel', onPointerUp);
+
+        // ==========================================
+        // 9. 全螢幕切換引擎 (支援標準 Fullscreen API + iPadOS 沉浸模式)
+        // ==========================================
+        function updateFullscreenButtonUI(active) {
+            const btn = document.getElementById('fullscreen-btn');
+            const icon = document.getElementById('fullscreen-icon');
+            const label = document.getElementById('fullscreen-label');
+            if (active) {
+                btn.classList.remove('bg-indigo-500');
+                btn.classList.add('bg-rose-500');
+                icon.textContent = '🗗';
+                label.textContent = '退出全螢幕';
+            } else {
+                btn.classList.add('bg-indigo-500');
+                btn.classList.remove('bg-rose-500');
+                icon.textContent = '⛶';
+                label.textContent = '全螢幕';
+            }
+        }
+
+        function showIosFullscreenTip() {
+            const toast = document.getElementById('ios-fullscreen-toast');
+            toast.classList.remove('hidden');
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 5000);
+        }
+
+        async function toggleFullscreen() {
+            unlockAudioAndWelcome();
+            const docEl = document.documentElement;
+            const isStandardFullscreen = !!(
+                document.fullscreenElement ||
+                document.webkitFullscreenElement ||
+                document.mozFullScreenElement ||
+                document.msFullscreenElement
+            );
+
+            if (isStandardFullscreen || isImmersive) {
+                try {
+                    if (document.exitFullscreen) await document.exitFullscreen();
+                    else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+                } catch (e) {}
+                isImmersive = false;
+                document.body.classList.remove('immersive-mode');
+                document.getElementById('ios-fullscreen-toast').classList.add('hidden');
+                updateFullscreenButtonUI(false);
+                setTimeout(resizeCanvas, 80);
+                return;
+            }
+
+            let enteredStandard = false;
+            try {
+                if (docEl.requestFullscreen) {
+                    await docEl.requestFullscreen();
+                    enteredStandard = true;
+                } else if (docEl.webkitRequestFullscreen) {
+                    await docEl.webkitRequestFullscreen();
+                    enteredStandard = true;
+                }
+            } catch (e) {
+                enteredStandard = false;
+            }
+
+            isImmersive = true;
+            document.body.classList.add('immersive-mode');
+            updateFullscreenButtonUI(true);
+
+            const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+            if (!enteredStandard && !isStandalone) {
+                showIosFullscreenTip();
+            }
+
+            setTimeout(resizeCanvas, 80);
+        }
+
+        ['fullscreenchange', 'webkitfullscreenchange'].forEach(evt => {
+            document.addEventListener(evt, () => {
+                const active = !!(document.fullscreenElement || document.webkitFullscreenElement);
+                if (!active) {
+                    isImmersive = false;
+                    document.body.classList.remove('immersive-mode');
+                    updateFullscreenButtonUI(false);
+                } else {
+                    isImmersive = true;
+                    document.body.classList.add('immersive-mode');
+                    updateFullscreenButtonUI(true);
+                }
+                setTimeout(resizeCanvas, 80);
+            });
+        });
+
+        // ==========================================
+        // 10. UI 控制按鈕與響應式監聽
+        // ==========================================
+        function updateProgressUI() {
+            const lockedCount = pieces.filter(p => p.isLocked).length;
+            const total = rows * cols;
+            document.getElementById('progress-text').textContent = `${lockedCount} / ${total}`;
+            return lockedCount;
+        }
+
+        function checkWinCondition() {
+            if (pieces.every(p => p.isLocked) && !isCompleted) {
+                isCompleted = true;
+                if (idleTimer) clearTimeout(idleTimer);
+                playVictoryFanfare();
+                spawnVictoryConfetti();
+                speakZh("太棒了！全部拼完了！妳真是拼圖小天才，給自己拍拍手！", true);
+                setTimeout(() => {
+                    document.getElementById('victory-modal').classList.remove('hidden');
+                }, 550);
+            }
+        }
+
+        function selectTheme(index) {
+            audioUnlocked = true;
+            hasPlayedWelcome = true;
+            currentTheme = index;
+            document.querySelectorAll('.theme-btn').forEach((btn, idx) => {
+                if (idx === index) {
+                    btn.classList.remove('bg-white', 'text-sky-800');
+                    btn.classList.add('bg-amber-300', 'text-amber-950', 'ring-2', 'ring-amber-400');
+                } else {
+                    btn.classList.add('bg-white', 'text-sky-800');
+                    btn.classList.remove('bg-amber-300', 'text-amber-950', 'ring-2', 'ring-amber-400');
+                }
+            });
+            initPuzzle();
+            if (musicEnabled) startBgm(true);
+            playPickupSound();
+
+            const themeNames = ["鯊魚派對", "彩虹城堡", "章魚音樂會"];
+            speakZh(`我們來拼可愛的${themeNames[index]}吧！`, true);
+        }
+
+        function nextThemeAndPlay() {
+            selectTheme((currentTheme + 1) % 3);
+        }
+
+        function setDifficulty(r, c) {
+            audioUnlocked = true;
+            hasPlayedWelcome = true;
+            rows = r;
+            cols = c;
+            const total = r * c;
+            [20, 24, 30].forEach(num => {
+                const btn = document.getElementById(`diff-${num}`);
+                if (num === total) {
+                    btn.classList.remove('bg-white', 'text-pink-700');
+                    btn.classList.add('bg-pink-500', 'text-white');
+                } else {
+                    btn.classList.add('bg-white', 'text-pink-700');
+                    btn.classList.remove('bg-pink-500', 'text-white');
+                }
+            });
+            initPuzzle();
+            playPickupSound();
+
+            const zhNums = { 20: "二十", 24: "二十四", 30: "三十" };
+            speakZh(`換成${zhNums[total] || total}片拼圖囉，準備好了嗎？`, true);
+        }
+
+        function cycleHintLevel() {
+            audioUnlocked = true;
+            hasPlayedWelcome = true;
+            hintLevel = (hintLevel + 1) % HINT_MODES.length;
+            const mode = HINT_MODES[hintLevel];
+            const btn = document.getElementById('hint-btn');
+            btn.className = `btn-candy px-2.5 py-1.5 rounded-xl font-extrabold text-xs flex items-center gap-1 ${mode.color}`;
+            btn.innerHTML = `<span>${mode.icon}</span><span id="hint-label">${mode.label}</span>`;
+            playPickupSound();
+
+            const modeVoice = {
+                bezel: "切換成邊框線索，看看外框的圖案提示喔！",
+                outer: "切換成外圈提示，先從四個邊邊開始拼吧！",
+                faint: "打開淡影提示囉，跟著底圖一起拼！",
+                none: "挑戰無提示模式，加油小高手！"
+            };
+            speakZh(modeVoice[mode.id], true);
+        }
+
+        function startPeek(e) {
+            if (e && e.cancelable) e.preventDefault();
+            unlockAudioAndWelcome();
+            document.getElementById('peek-card').classList.remove('hidden');
+        }
+
+        function stopPeek(e) {
+            if (e && e.cancelable) e.preventDefault();
+            document.getElementById('peek-card').classList.add('hidden');
+        }
+
+        function toggleSound() {
+            audioUnlocked = true;
+            hasPlayedWelcome = true;
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('sound-btn');
+            const icon = document.getElementById('sound-icon');
+            const label = document.getElementById('sound-label');
+
+            if (soundEnabled) {
+                btn.classList.remove('bg-slate-400');
+                btn.classList.add('bg-sky-400');
+                icon.textContent = '🔊';
+                label.textContent = '語音開';
+                playPickupSound();
+                speakZh("語音打開囉，我們一起玩吧！", true);
+                resetIdleTimer();
+            } else {
+                btn.classList.remove('bg-sky-400');
+                btn.classList.add('bg-slate-400');
+                icon.textContent = '🔇';
+                label.textContent = '靜音';
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (idleTimer) clearTimeout(idleTimer);
+            }
+        }
+
+        function toggleMusic() {
+            audioUnlocked = true;
+            hasPlayedWelcome = true;
+            musicEnabled = !musicEnabled;
+            const btn = document.getElementById('music-btn');
+            const icon = document.getElementById('music-icon');
+            const label = document.getElementById('music-label');
+
+            if (musicEnabled) {
+                btn.classList.remove('bg-slate-400');
+                btn.classList.add('bg-pink-400');
+                icon.textContent = '🎵';
+                label.textContent = '音樂開';
+                startBgm(false);
+            } else {
+                btn.classList.remove('bg-pink-400');
+                btn.classList.add('bg-slate-400');
+                icon.textContent = '🔇';
+                label.textContent = '音樂關';
+                stopBgm();
+            }
+        }
+
+        function handleImageUpload(event) {
+            audioUnlocked = true;
+            hasPlayedWelcome = true;
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const img = new Image();
+                img.onload = function () {
+                    customImage = img;
+                    currentTheme = 3;
+                    document.querySelectorAll('.theme-btn').forEach(btn => {
+                        btn.classList.add('bg-white', 'text-sky-800');
+                        btn.classList.remove('bg-amber-300', 'text-amber-950', 'ring-2', 'ring-amber-400');
+                    });
+                    initPuzzle();
+                    if (musicEnabled) startBgm(true);
+                    playMilestoneFanfare(1);
+                    speakZh("哇，是專屬照片拼圖耶！我們一起拼起來吧！", true);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function manualResetPuzzle() {
+            audioUnlocked = true;
+            hasPlayedWelcome = true;
+            initPuzzle();
+            playPickupSound();
+            speakZh("拼圖重新打亂囉，再挑戰一次吧！", true);
+        }
+
+        function initPuzzle() {
+            renderThemeArtwork(currentTheme);
+            resizeCanvas();
+            generatePuzzlePieces();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('orientationchange', () => {
+            setTimeout(resizeCanvas, 120);
+            setTimeout(resizeCanvas, 350);
+        });
+
+        if (typeof ResizeObserver !== 'undefined') {
+            const ro = new ResizeObserver(() => resizeCanvas());
+            ro.observe(container);
+        }
+
+        window.onload = function () {
+            initPuzzle();
+            setTimeout(() => {
+                resizeCanvas();
+                generatePuzzlePieces();
+            }, 120);
+            renderLoop();
+        };
+    </script>
+</body>
+</html>
